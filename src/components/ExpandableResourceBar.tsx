@@ -2,6 +2,7 @@ import React from 'react';
 import { GameState } from '../types/game';
 import { ChevronDown, ChevronUp, Shield, Users, AlertTriangle, Sparkles, Heart } from 'lucide-react';
 import { audio } from '../utils/audio';
+import { calculateDefense } from '../game/ResourceSystem';
 
 interface ExpandableResourceBarProps {
   gameState: GameState;
@@ -32,10 +33,10 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
     0
   );
 
-  // Village Defense score
+  // Village Defense score (regra única em calculateDefense)
   const guardsCount = villagers.filter((v) => v.job === 'guard').length;
   const wallBonus = (buildings.stone_wall?.count || 0) * 50;
-  const totalDefense = guardsCount * 15 + wallBonus;
+  const totalDefense = calculateDefense(villagers, buildings);
 
   // Average Morale
   const avgMorale = villagers.length > 0

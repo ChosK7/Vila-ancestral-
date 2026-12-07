@@ -1,4 +1,4 @@
-import { Building, GameState, Resources } from '../types/game';
+import { Building, GameState, Resources, Technology } from '../types/game';
 
 /**
  * Calcula os limites máximos de armazenamento com base no número de celeiros (granary).
@@ -61,6 +61,7 @@ export function advanceBuildingsConstruction(
  * Verifica se a aldeia possui recursos suficientes para iniciar a construção de um edifício.
  */
 export function canAffordBuilding(resources: Resources, cost: Partial<Resources>): boolean {
+  if (cost.food && resources.food < cost.food) return false;
   if (cost.wood && resources.wood < cost.wood) return false;
   if (cost.stone && resources.stone < cost.stone) return false;
   if (cost.clay && resources.clay < cost.clay) return false;
@@ -69,11 +70,28 @@ export function canAffordBuilding(resources: Resources, cost: Partial<Resources>
 }
 
 /**
+ * Regra única de construção (a interface já aplicava, o sistema não):
+ * era e tecnologia exigidas, limite máximo e nenhuma obra igual em andamento.
+ */
+export function canStartBuilding(
+  buildings: Record<string, Building>,
+  building: Building,
+  currentEra: number,
+  technologies: Record<string, Technology>
+): boolean {
+  if (building.requiredEra > currentEra) return false;
+  if (building.requiredTech && !technologies[building.requiredTech]?.unlocked) return false;
+  if (building.maxCount && building.count >= building.maxCount) return false;
+  if (building.constructionTurnsLeft > 0) return false;
+  return true;
+}
+
+/**
  * Deduz o custo de construção dos recursos da aldeia.
  */
 export function deductBuildingCost(resources: Resources, cost: Partial<Resources>): Resources {
   return {
-    food: resources.food,
+    food: Math.max(0, resources.food - (cost.food || 0)),
     wood: Math.max(0, resources.wood - (cost.wood || 0)),
     stone: Math.max(0, resources.stone - (cost.stone || 0)),
     clay: Math.max(0, resources.clay - (cost.clay || 0)),
@@ -87,7 +105,9 @@ export function deductBuildingCost(resources: Resources, cost: Partial<Resources
 export function startBuildingConstruction(
   buildings: Record<string, Building>,
   resources: Resources,
-  buildingId: string
+  buildingId: string,
+  currentEra?: number,
+  technologies?: Record<string, Technology>
 ): {
   success: boolean;
   updatedBuildings: Record<string, Building>;
@@ -95,6 +115,19 @@ export function startBuildingConstruction(
 } {
   const building = buildings[buildingId];
   if (!building || !canAffordBuilding(resources, building.cost)) {
+    return {
+      success: false,
+      updatedBuildings: buildings,
+      updatedResources: resources,
+    };
+  }
+  // Quando era e tecnologias são informadas, as travas de desbloqueio
+  // valem no sistema, não só no botão da interface.
+  if (
+    currentEra !== undefined &&
+    technologies !== undefined &&
+    !canStartBuilding(buildings, building, currentEra, technologies)
+  ) {
     return {
       success: false,
       updatedBuildings: buildings,

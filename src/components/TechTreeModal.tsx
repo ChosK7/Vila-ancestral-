@@ -3,6 +3,7 @@ import { GameState, Technology } from '../types/game';
 import { BookOpen, Check, Lock, Sparkles, X, ChevronRight, Award } from 'lucide-react';
 import { ERAS_INFO } from '../data/initialData';
 import { audio } from '../utils/audio';
+import { canResearchTech, prerequisitesMet } from '../game/ResourceSystem';
 
 interface TechTreeModalProps {
   isOpen: boolean;
@@ -22,18 +23,9 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
   const { technologies, resources, currentEra } = gameState;
   const techList = Object.values(technologies);
 
-  const canResearch = (tech: Technology) => {
-    if (tech.unlocked) return false;
-    if (resources.knowledge < tech.cost) return false;
-    // Check prerequisites
-    const prereqsMet = tech.prerequisites.every((prereqId) => technologies[prereqId]?.unlocked);
-    if (!prereqsMet) return false;
-    return true;
-  };
+  const canResearch = (tech: Technology) => canResearchTech(gameState, tech);
 
-  const isPrereqsMet = (tech: Technology) => {
-    return tech.prerequisites.every((prereqId) => technologies[prereqId]?.unlocked);
-  };
+  const isPrereqsMet = (tech: Technology) => prerequisitesMet(technologies, tech);
 
   const eraGroups = [1, 2, 3, 4].map((eraNum) => ({
     eraInfo: ERAS_INFO[eraNum],

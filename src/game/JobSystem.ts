@@ -44,7 +44,7 @@ export function autoAssignIdleVillagers(
   const hasActiveConstruction = Object.values(currentState.buildings).some(
     (b) => b.constructionTurnsLeft > 0
   );
-  const hasPottery = !!currentState.technologies.primitive_pottery?.unlocked;
+  const hasPottery = !!currentState.technologies.pottery?.unlocked;
 
   const getJobForNextIdle = (): JobType => {
     // 1. Segurança alimentar: se comida <= 18 ou saldo líquido negativo ou sem agricultores
