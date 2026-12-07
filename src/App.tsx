@@ -423,9 +423,6 @@ export default function App() {
     setIsEditingName(false);
   };
 
-  const idleCount = gameState.villagers.filter((v) => v.job === 'idle').length;
-  const assignedCount = gameState.villagers.length - idleCount;
-
   return (
     <div className="h-screen w-screen overflow-hidden relative bg-[#DCE7EB] font-sans selection:bg-[#DEB887] select-none">
       {/* 1. FULLSCREEN 3D GAME VIEWPORT (Takes the whole screen edge-to-edge) */}
@@ -509,33 +506,10 @@ export default function App() {
           />
         </div>
 
-        {/* Right: Action Buttons & Navigation */}
+        {/* Right: Action Buttons & Navigation.
+            O botão de Tarefas não fica aqui: a única entrada é o botão
+            flutuante "Designar Tarefas" na parte inferior da tela. */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Tasks Drawer Toggle Button */}
-          <button
-            onClick={() => {
-              audio.playWood();
-              setIsTaskBarExpanded(!isTaskBarExpanded);
-            }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
-              isTaskBarExpanded
-                ? 'bg-[#33261D] text-white border-[#33261D]'
-                : 'bg-[#FFFDF9] text-stone-900 border-[#33261D] hover:bg-[#EBDDC8]'
-            }`}
-            title="Designar tarefas dos aldeões (+/-)"
-          >
-            <span className="text-sm">📋</span>
-            <span className="hidden sm:inline">Tarefas</span>
-            <span className="bg-[#E5B84B] text-[#2C241E] px-1 rounded text-[10px] font-mono font-bold">
-              {assignedCount}/{gameState.villagers.length}
-            </span>
-            {idleCount > 0 && (
-              <span className="bg-amber-100 text-amber-900 border border-amber-300 px-1 rounded text-[9px] font-bold animate-pulse">
-                💤 {idleCount}
-              </span>
-            )}
-          </button>
-
           {/* Buildings Menu Toggle */}
           <button
             onClick={() => {

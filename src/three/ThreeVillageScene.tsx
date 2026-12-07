@@ -35,8 +35,10 @@ import {
   ZoomOut,
   Move,
   Check,
+  X,
 } from 'lucide-react';
 import { decimalToTimeString, timeStringToDecimal } from '../game/ScheduleSystem';
+import { hasSeenHints, markHintsSeen } from '../utils/hints';
 
 interface ThreeVillageSceneProps {
   gameState: GameState;
@@ -217,6 +219,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   // Move Facility Mode states
   const [isMoveMode, setIsMoveMode] = useState(false);
+
+  // Dicas de controle ("Arraste para girar", etc.): aparecem só até o
+  // jogador dispensá-las uma vez; depois ficam guardadas.
+  const [hintsVisible, setHintsVisible] = useState(() => !hasSeenHints(
+    typeof localStorage !== 'undefined' ? localStorage : null
+  ));
   const [movingFacilityId, setMovingFacilityId] = useState<string | null>(null);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>('wheat');
   const [moveToast, setMoveToast] = useState<string | null>(null);
@@ -1922,11 +1930,11 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             title={`Iluminação: ${TIME_OF_DAY_INFO[effectiveTimeOfDay].name}. Alterna suavemente entre dia e noite.`}
           >
             <span className="text-sm">{TIME_OF_DAY_INFO[effectiveTimeOfDay].icon}</span>
-            <span>{TIME_OF_DAY_INFO[effectiveTimeOfDay].name}</span>
+            <span className="hidden sm:inline">{TIME_OF_DAY_INFO[effectiveTimeOfDay].name}</span>
             {timeOfDayOverride === 'auto' ? (
-              <span className="text-[10px] opacity-75 font-mono">(Automático)</span>
+              <span className="hidden sm:inline text-[10px] opacity-75 font-mono">(Automático)</span>
             ) : (
-              <span className="text-[10px] bg-white/20 px-1 rounded font-mono">Fixo</span>
+              <span className="hidden sm:inline text-[10px] bg-white/20 px-1 rounded font-mono">Fixo</span>
             )}
           </button>
         </div>
@@ -2171,16 +2179,27 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         </div>
       )}
 
-      {/* Controls helper hint in corner */}
-      <div className="absolute bottom-3 right-3 z-10 bg-[#FDFBF7]/85 backdrop-blur-xs border-2 border-[#33261D] px-3 py-1.5 rounded-xl text-[11px] font-medium text-stone-700 shadow-sm pointer-events-none flex items-center gap-2">
-        <span>🖱️ Arraste para girar</span>
-        <span>·</span>
-        <span>📜 Zoom</span>
-        <span>·</span>
-        <span>🎯 Clique nos aldeões</span>
-        <span>·</span>
-        <span>🏗️ Mova instalações</span>
-      </div>
+      {/* Controls helper hint in corner — só até ser dispensada uma vez */}
+      {hintsVisible && (
+        <div className="absolute bottom-3 right-3 z-10 bg-[#FDFBF7]/85 backdrop-blur-xs border-2 border-[#33261D] px-3 py-1.5 rounded-xl text-[11px] font-medium text-stone-700 shadow-sm flex items-center gap-2">
+          <span>🖱️ Arraste para girar</span>
+          <span>·</span>
+          <span>📜 Zoom</span>
+          <span>·</span>
+          <span>🎯 Clique nos aldeões</span>
+          <button
+            onClick={() => {
+              markHintsSeen(typeof localStorage !== 'undefined' ? localStorage : null);
+              setHintsVisible(false);
+            }}
+            className="ml-1 p-0.5 rounded-md text-stone-500 hover:text-stone-900 hover:bg-stone-200 cursor-pointer pointer-events-auto"
+            title="Dispensar dicas"
+            aria-label="Dispensar dicas"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
     </div>
   );
 };
