@@ -15,7 +15,7 @@ import { IntroModal } from './components/IntroModal';
 import { StoryModal } from './components/StoryModal';
 import { addJournalEntry } from './game/StorySystem';
 import { audio } from './utils/audio';
-import { useGameClock, toggleTimePause } from './game/GameClock';
+import { useGameClock } from './game/GameClock';
 import {
   calculateProductionRates,
   depositGatheredResource,
@@ -116,11 +116,6 @@ export default function App() {
 
   // AUTOMATIC TIME CYCLE (gerenciado pelo módulo GameClock)
   useGameClock(setGameState, executeAutoDayAdvance);
-
-  // Pause / Resume automatic time
-  const handleTogglePause = () => {
-    setGameState(toggleTimePause);
-  };
 
   // Add 1 villager to a task
   const handleAddTaskVillager = (job: JobType) => {
@@ -416,11 +411,22 @@ export default function App() {
     }));
   };
 
-  // Save edited player name
+  // Voltar ao menu principal (⋯) a partir de um painel lateral: fecha o
+  // painel aberto e reabre o menu, sem precisar fechar tudo e reabrir.
+  const handleBackToMenu = () => {
+    setIsTechTreeOpen(false);
+    setIsHelpOpen(false);
+    setIsStoryOpen(false);
+    setIsBuildingDrawerOpen(false);
+    setIsResourceExpanded(false);
+    setIsMobileMenuOpen(true);
+  };
+
+  // Save edited player name — só pode ser alterado uma vez por save.
   const savePlayerName = () => {
     const trimmed = tempPlayerName.trim();
     if (trimmed) {
-      setGameState((prev) => ({ ...prev, playerName: trimmed }));
+      setGameState((prev) => ({ ...prev, playerName: trimmed, playerNameLocked: true }));
     }
     setIsEditingName(false);
   };
@@ -434,6 +440,13 @@ export default function App() {
         onSelectVillager={(v) => setSelectedVillagerId(v ? v.id : null)}
         onVillagerGathers={handleVillagerGathers}
         onUpdateVillagerSchedule={handleUpdateVillagerSchedule}
+        hideHud={
+          isResourceExpanded ||
+          isBuildingDrawerOpen ||
+          isTechTreeOpen ||
+          isHelpOpen ||
+          isStoryOpen
+        }
       />
 
       {/* 2. TOP SINGLE LINE HEADER: "apenas uma linha superior com: Nome do jogador. Barra de recursos expansível ao clicar para recursos que não aparecem." */}
@@ -465,6 +478,22 @@ export default function App() {
                 ✓
               </button>
             </form>
+          ) : gameState.playerNameLocked ? (
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
+              title="O nome da vila só pode ser alterado uma vez"
+            >
+              <span className="text-sm">👑</span>
+              <div className="text-left">
+                <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block leading-none">
+                  Jogador
+                </span>
+                <span className="font-display font-black text-xs sm:text-sm text-[#2C241E] leading-tight flex items-center gap-1">
+                  {gameState.playerName || 'Líder Tribal'}
+                  <span className="text-[10px]" title="Nome travado">🔒</span>
+                </span>
+              </div>
+            </div>
           ) : (
             <button
               onClick={() => {
@@ -472,7 +501,7 @@ export default function App() {
                 setIsEditingName(true);
               }}
               className="group flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] hover:bg-[#EFE4CE] transition-all cursor-pointer shadow-2xs"
-              title="Clique para editar o Nome do Jogador"
+              title="Clique para editar o Nome do Jogador (só pode ser alterado uma vez)"
             >
               <span className="text-sm">👑</span>
               <div className="text-left">
@@ -560,8 +589,7 @@ export default function App() {
           <div className="hidden md:block">
             <CelestialTimeCycle
               gameState={gameState}
-              onTogglePause={handleTogglePause}
-            />
+              />
           </div>
 
           {/* Sound / Help / Reset — só no desktop, no celular vão para o menu ⋯ */}
@@ -662,7 +690,6 @@ export default function App() {
       <div className="fixed top-16 left-3 z-20 md:hidden pointer-events-auto">
         <CelestialTimeCycle
           gameState={gameState}
-          onTogglePause={handleTogglePause}
         />
       </div>
 
@@ -683,22 +710,17 @@ export default function App() {
         />
       </div>
 
-      {/* 4. FLOATING BUILDINGS MODAL / DRAWER */}
+      {/* 4. BUILDINGS SIDE DRAWER (lateral direita, com voltar ao menu) */}
       {isBuildingDrawerOpen && (
-        <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in">
-          <div className="bg-[#FFFDF9] border-3 border-[#33261D] rounded-2xl p-4 sm:p-5 max-w-4xl w-full max-h-[85vh] overflow-y-auto shadow-2xl relative">
-            <div className="flex items-center justify-between pb-3 mb-3 border-b-2 border-stone-200">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">🔨</span>
-                <div>
-                  <h3 className="font-display font-black text-base text-stone-900">
-                    Obras & Infraestrutura da Vila
-                  </h3>
-                  <p className="text-xs font-hand font-bold text-stone-600">
-                    Construa habitações para acolher mais pessoas, celeiros e fortificações
-                  </p>
-                </div>
-              </div>
+        <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs flex justify-end animate-in fade-in">
+          <div className="w-[94vw] max-w-md h-full bg-[#FFFDF9] border-l-4 border-[#33261D] shadow-2xl overflow-y-auto relative animate-in slide-in-from-right">
+            <div className="sticky top-0 z-10 bg-[#FFFDF9] border-b-2 border-stone-200 px-4 py-2.5 flex items-center justify-between">
+              <button
+                onClick={handleBackToMenu}
+                className="flex items-center gap-0.5 px-2 py-1 rounded-lg border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-[#EFE4CE] text-xs font-bold text-stone-800 transition-colors cursor-pointer"
+              >
+                ← Menu
+              </button>
               <button
                 onClick={() => setIsBuildingDrawerOpen(false)}
                 className="text-stone-500 hover:text-stone-900 px-2.5 py-1 rounded-lg hover:bg-stone-100 font-bold text-xs border border-stone-300 cursor-pointer"
@@ -706,6 +728,7 @@ export default function App() {
                 ✕ Fechar
               </button>
             </div>
+            <div className="p-4">
             <BuildingPanel
               gameState={gameState}
               onStartConstruction={(bId) => {
@@ -713,6 +736,7 @@ export default function App() {
                 setIsBuildingDrawerOpen(false);
               }}
             />
+            </div>
           </div>
         </div>
       )}
@@ -721,6 +745,7 @@ export default function App() {
       <TechTreeModal
         isOpen={isTechTreeOpen}
         onClose={() => setIsTechTreeOpen(false)}
+        onBack={handleBackToMenu}
         gameState={gameState}
         onResearchTech={handleResearchTech}
       />
@@ -736,11 +761,12 @@ export default function App() {
         onResolveOption={handleResolveEventOption}
       />
 
-      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} onBack={handleBackToMenu} />
 
       <StoryModal
         isOpen={isStoryOpen}
         onClose={() => setIsStoryOpen(false)}
+        onBack={handleBackToMenu}
         gameState={gameState}
       />
 

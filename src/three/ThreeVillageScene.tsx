@@ -33,7 +33,6 @@ import {
   User,
   ZoomIn,
   ZoomOut,
-  Move,
   Check,
   ChevronDown,
   X,
@@ -47,6 +46,9 @@ interface ThreeVillageSceneProps {
   onSelectVillager: (villager: Villager | null) => void;
   onVillagerGathers?: (resource: 'food' | 'wood' | 'stone' | 'clay', amount: number) => void;
   onUpdateVillagerSchedule?: (villagerId: string, workStart: number, workEnd: number) => void;
+  // Esconde os botões da cena (Câmera/Seguir) quando um painel superior
+  // está aberto, para eles não ficarem por cima do painel.
+  hideHud?: boolean;
 }
 
 export type TimeOfDay = 'day' | 'sunset' | 'night' | 'dawn';
@@ -185,6 +187,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   onSelectVillager,
   onVillagerGathers,
   onUpdateVillagerSchedule,
+  hideHud = false,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
 
@@ -1561,16 +1564,73 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     setHintsVisible(false);
   };
 
+  // Segurar numa instalação entra no modo mover com ela selecionada.
+  // (O botão "Mover" foi removido na Fase 3.)
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressPosRef = useRef<{ x: number; y: number } | null>(null);
+  const isMoveModeRef = useRef(isMoveMode);
+  useEffect(() => {
+    isMoveModeRef.current = isMoveMode;
+  }, [isMoveMode]);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressPosRef.current = null;
+  };
+
+  const pickFacilityAt = (clientX: number, clientY: number): string | null => {
+    if (!mountRef.current || !sceneRef.current || !cameraRef.current) return null;
+    const rect = mountRef.current.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(x, y), cameraRef.current);
+    const facilityRoots: THREE.Object3D[] = [];
+    facilityGroupsRef.current.forEach((grp) => facilityRoots.push(grp));
+    const facilityHits = raycaster.intersectObjects(facilityRoots, true);
+    if (facilityHits.length === 0) return null;
+    let obj: THREE.Object3D | null = facilityHits[0].object;
+    while (obj && !obj.name.startsWith('facility-')) obj = obj.parent;
+    return obj ? obj.name.replace('facility-', '') : null;
+  };
+
+  const startLongPress = (clientX: number, clientY: number) => {
+    clearLongPress();
+    longPressPosRef.current = { x: clientX, y: clientY };
+    longPressTimerRef.current = window.setTimeout(() => {
+      if (isMoveModeRef.current) return;
+      const facilityId = pickFacilityAt(clientX, clientY);
+      if (facilityId) {
+        setIsMoveMode(true);
+        setSelectedFacilityId(facilityId);
+        audio.playWood();
+        const cfg = DEFAULT_FACILITY_CONFIGS[facilityId];
+        setMoveToast(`${cfg?.name || facilityId} selecionado. Toque no solo para reposicionar.`);
+      }
+    }, 600);
+  };
+
   const handleMouseDown = (e: React.MouseEvent) => {
     isDraggingRef.current = true;
     hasDraggedRef.current = false;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     isRightClickRef.current = e.button === 2;
     dismissHintsOnce();
+    startLongPress(e.clientX, e.clientY);
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (!isDraggingRef.current) return;
+    // Arrastar cancela o segurar-para-mover.
+    if (
+      longPressPosRef.current &&
+      Math.hypot(e.clientX - longPressPosRef.current.x, e.clientY - longPressPosRef.current.y) > 8
+    ) {
+      clearLongPress();
+    }
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
     if (Math.hypot(dx, dy) > 4) {
@@ -1597,6 +1657,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   const handleMouseUp = (e: React.MouseEvent) => {
     isDraggingRef.current = false;
+    clearLongPress();
   };
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -1614,6 +1675,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       hasDraggedRef.current = false;
       dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       dismissHintsOnce();
+      startLongPress(e.touches[0].clientX, e.touches[0].clientY);
     } else if (e.touches.length === 2) {
       isDraggingRef.current = false;
       const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -1628,6 +1690,13 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       const dy = e.touches[0].clientY - dragStartRef.current.y;
       if (Math.hypot(dx, dy) > 4) {
         hasDraggedRef.current = true;
+      }
+      // Arrastar cancela o segurar-para-mover.
+      if (
+        longPressPosRef.current &&
+        Math.hypot(e.touches[0].clientX - longPressPosRef.current.x, e.touches[0].clientY - longPressPosRef.current.y) > 8
+      ) {
+        clearLongPress();
       }
       dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
 
@@ -1655,6 +1724,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const handleTouchEnd = () => {
     isDraggingRef.current = false;
     touchStartDistRef.current = null;
+    clearLongPress();
   };
 
   // Click on 3D objects (Raycasting)
@@ -1809,7 +1879,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* 3D View Controls HUD Bar (Positioned below top game header) */}
+      {/* 3D View Controls HUD Bar (Positioned below top game header).
+          Some quando um painel superior está aberto, para não ficar por
+          cima dele. */}
+      {!hideHud && (
       <div className="absolute top-16 right-3 sm:right-4 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
         {/* Camera Presets — um só botão "Câmera" com menu, em vez da faixa
             rolável que ocupava uma linha inteira e cortava os nomes */}
@@ -1884,32 +1957,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           )}
         </div>
 
-        {/* Move Facility Mode Toggle Button */}
-        <div className="pointer-events-auto bg-[#FDFBF7]/95 backdrop-blur-xs border-2 border-[#33261D] p-1 rounded-xl shadow-md flex items-center">
-          <button
-            onClick={() => {
-              const next = !isMoveMode;
-              setIsMoveMode(next);
-              if (next && !selectedFacilityId) {
-                setSelectedFacilityId('wheat');
-              }
-              audio.playWood();
-            }}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-              isMoveMode
-                ? 'bg-amber-400 text-stone-950 ring-2 ring-stone-900 shadow-xs font-extrabold'
-                : 'text-stone-700 hover:bg-[#EFE4CE]'
-            }`}
-            title="Reorganizar e mover instalações e edifícios da vila no terreno"
-          >
-            <Move size={13} />
-            <span className="hidden sm:inline">{isMoveMode ? 'Mover Ativo' : 'Mover'}</span>
-            <span className="sm:hidden">{isMoveMode ? 'Ativo' : 'Mover'}</span>
-          </button>
-        </div>
       </div>
+      )}
 
-      {/* Move Facility Floating Toolbar */}
+      {/* Move Facility Floating Toolbar (entra com segurar numa instalação) */}
       {isMoveMode && (
         <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl bg-[#FDFBF7]/95 backdrop-blur-md border-3 border-[#33261D] rounded-2xl p-3 shadow-2xl animate-in fade-in slide-in-from-top-3 pointer-events-auto">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-stone-200 pb-2 mb-2">
@@ -1921,8 +1972,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                 </h3>
                 <p className="text-[11px] text-amber-900 font-bold">
                   {selectedFacilityId
-                    ? `Selecionado: ${DEFAULT_FACILITY_CONFIGS[selectedFacilityId]?.name || selectedFacilityId}. Clique no solo 3D para reposicionar.`
-                    : 'Selecione uma instalação abaixo ou clique no cenário 3D.'}
+                    ? `Selecionado: ${DEFAULT_FACILITY_CONFIGS[selectedFacilityId]?.name || selectedFacilityId}. Toque no solo 3D para reposicionar.`
+                    : 'Segure numa instalação na cena para selecioná-la, ou escolha uma abaixo.'}
                 </p>
               </div>
             </div>
