@@ -18,7 +18,7 @@ import {
   depositGatheredResource,
   canAffordVillagerRecruitment,
   deductVillagerRecruitmentCost,
-  canAffordTechResearch,
+  canResearchTech,
   deductTechResearchCost,
   addKnowledgeReward,
 } from './game/ResourceSystem';
@@ -159,38 +159,40 @@ export default function App() {
     ];
     const availableNames = names.filter((n) => !gameState.villagers.some((v) => v.name === n));
     const randomName =
-      availableNames.length > 0 ? availableNames[0] : `Aldeão ${gameState.villagers.length + 1}`;
+      availableNames.length > 0
+        ? availableNames[Math.floor(Math.random() * availableNames.length)]
+        : `Aldeão ${gameState.villagers.length + 1}`;
     const colors = ['#8C5A32', '#4A7C8E', '#A66B38', '#5E748B', '#7A9A60', '#B8860B'];
     const hairs: ('spiky' | 'side' | 'wavy' | 'bun')[] = ['spiky', 'side', 'wavy', 'bun'];
 
     const traits = [
       {
         name: 'Ceifador Veloz',
-        description: '+1 Trigo ao trabalhar como agricultor',
+        description: '+20% de produção como Agricultor',
         bonusJob: 'farmer' as JobType,
         multiplier: 1.2,
       },
       {
         name: 'Força de Titã',
-        description: '+1 Madeira ao derrubar troncos',
+        description: '+20% de produção como Lenhador',
         bonusJob: 'lumberjack' as JobType,
         multiplier: 1.2,
       },
       {
         name: 'Olho Mineral',
-        description: '+1 Pedra na pedreira',
+        description: '+20% de produção como Pedreiro',
         bonusJob: 'quarryman' as JobType,
         multiplier: 1.2,
       },
       {
         name: 'Mente Curiosa',
-        description: '+1 Conhecimento como Ancião',
+        description: '+20% de produção como Ancião',
         bonusJob: 'elder' as JobType,
         multiplier: 1.2,
       },
       {
         name: 'Espírito Valente',
-        description: '+10 de Defesa para a vila',
+        description: '+15% de Defesa como Guarda',
         bonusJob: 'guard' as JobType,
         multiplier: 1.15,
       },
@@ -258,7 +260,7 @@ export default function App() {
   const handleClaimMissionReward = (missionId: string) => {
     setGameState((prev) => {
       const mission = prev.dailyMissions?.find((m) => m.id === missionId);
-      if (!mission || mission.claimed) return prev;
+      if (!mission || mission.claimed || !mission.completed) return prev;
 
       audio.playFanfare();
 
@@ -314,7 +316,9 @@ export default function App() {
       const { success, updatedBuildings, updatedResources } = startBuildingConstruction(
         prev.buildings,
         prev.resources,
-        buildingId
+        buildingId,
+        prev.currentEra,
+        prev.technologies
       );
       if (!success) return prev;
       return {
@@ -329,7 +333,7 @@ export default function App() {
   const handleResearchTech = (techId: string) => {
     setGameState((prev) => {
       const tech = prev.technologies[techId];
-      if (!tech || tech.unlocked || !canAffordTechResearch(prev.resources.knowledge, tech.cost)) return prev;
+      if (!tech || !canResearchTech(prev, tech)) return prev;
 
       return {
         ...prev,
@@ -382,6 +386,12 @@ export default function App() {
       localStorage.removeItem(STORAGE_KEY);
       setGameState(INITIAL_STATE);
     }
+  };
+
+  // Restart after game over (o botão da tela de derrota já é a confirmação)
+  const handleRestartAfterGameOver = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setGameState(INITIAL_STATE);
   };
 
   // Real-time small deposit from 3D villager carrying goods to storehouse
@@ -658,6 +668,30 @@ export default function App() {
         year={gameState.year}
         villagersCount={gameState.villagers.length}
       />
+
+      {gameState.isGameOver && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl px-6 py-8 text-center">
+            <div className="text-5xl mb-3">💀</div>
+            <h2 className="font-display font-extrabold text-2xl text-[#2B241E]">
+              A vila não resistiu
+            </h2>
+            <p className="text-sm text-stone-600 font-medium mt-2">
+              Todos os aldeões morreram de fome. A fogueira se apagou no ano{' '}
+              {gameState.year}, dia {gameState.turn}.
+            </p>
+            <p className="text-xs text-stone-500 mt-2">
+              Dica: mantenha agricultores trabalhando e estoque de trigo antes do inverno.
+            </p>
+            <button
+              onClick={handleRestartAfterGameOver}
+              className="mt-6 px-6 py-3 rounded-2xl bg-[#33261D] text-white font-bold text-sm hover:bg-[#4A3A2C] transition-colors"
+            >
+              Recomeçar a vila
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

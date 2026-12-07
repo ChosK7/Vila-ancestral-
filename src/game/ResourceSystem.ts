@@ -1,4 +1,4 @@
-import { GameState, Resources, Villager } from '../types/game';
+import { GameState, Resources, Technology, Villager } from '../types/game';
 
 export interface ResourceRates {
   foodNet: number;
@@ -40,7 +40,13 @@ export function calculateProductionRates(
   let knowledgeProduced = 0;
 
   villagers.forEach((v) => {
-    const traitMult = v.trait?.multiplier || 1;
+    // Sem expediente configurado (início == fim), o aldeão não produz.
+    if (v.workStart === v.workEnd) return;
+    // O multiplicador do traço só vale no ofício dele; traço sem
+    // bonusJob definido (ex.: "Trabalhador Dedicado" de eventos) vale
+    // para qualquer ofício de produção.
+    const traitMult =
+      !v.trait?.bonusJob || v.trait.bonusJob === v.job ? v.trait?.multiplier || 1 : 1;
     const moraleMult = v.morale >= 80 ? 1.15 : v.morale <= 40 ? 0.8 : 1;
 
     if (v.job === 'farmer') {
@@ -102,7 +108,7 @@ export function processMealConsumption(
     isFed: hasFood,
     health: hasFood
       ? Math.min(100, (v.health ?? 100) + 4)
-      : Math.max(10, (v.health ?? 100) - 10),
+      : Math.max(0, (v.health ?? 100) - 10),
     morale: hasFood
       ? Math.min(100, v.morale + 3)
       : Math.max(20, v.morale - 8),
@@ -216,6 +222,51 @@ export function deductTechResearchCost(resources: Resources, cost: number): Reso
     ...resources,
     knowledge: Math.max(0, resources.knowledge - cost),
   };
+}
+
+/**
+ * Verifica se todos os pré-requisitos de uma tecnologia já foram pesquisados.
+ */
+export function prerequisitesMet(
+  technologies: Record<string, Technology>,
+  tech: Technology
+): boolean {
+  return tech.prerequisites.every((prereqId) => technologies[prereqId]?.unlocked);
+}
+
+/**
+ * Regra única de pesquisa (a interface já aplicava, o sistema não):
+ * tecnologia ainda não pesquisada, da era atual ou anterior, com
+ * pré-requisitos cumpridos e conhecimento suficiente.
+ */
+export function canResearchTech(
+  state: Pick<GameState, 'technologies' | 'resources' | 'currentEra'>,
+  tech: Technology
+): boolean {
+  if (tech.unlocked) return false;
+  if (tech.era > state.currentEra) return false;
+  if (!prerequisitesMet(state.technologies, tech)) return false;
+  return canAffordTechResearch(state.resources.knowledge, tech.cost);
+}
+
+/**
+ * Defesa da aldeia, com uma única regra para toda a interface:
+ * cada guarda vale 15, cada muralha vale 50, e o traço de guarda
+ * multiplica a defesa do próprio guarda (ex.: Espírito Valente, 1,15x).
+ */
+export function calculateDefense(
+  villagers: Villager[],
+  buildings: GameState['buildings']
+): number {
+  const guardDefense = villagers
+    .filter((v) => v.job === 'guard')
+    .reduce((acc, v) => {
+      const traitMult =
+        !v.trait?.bonusJob || v.trait.bonusJob === 'guard' ? v.trait?.multiplier || 1 : 1;
+      return acc + 15 * traitMult;
+    }, 0);
+  const wallBonus = (buildings.stone_wall?.count || 0) * 50;
+  return Math.floor(guardDefense) + wallBonus;
 }
 
 /**

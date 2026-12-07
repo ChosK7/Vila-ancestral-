@@ -1,4 +1,4 @@
-import { DailyMission, GameEvent, GameState, Resources, TurnReport } from '../types/game';
+import { DailyMission, GameEvent, GameState, TurnReport } from '../types/game';
 import { ERAS_INFO, RANDOM_EVENTS } from '../data/initialData';
 import { applyDailyResourceProduction, ResourceRates } from './ResourceSystem';
 import { autoAssignIdleVillagers } from './JobSystem';
@@ -12,21 +12,33 @@ export interface AdvanceDayResult {
   completedBuildings: string[];
 }
 
+export interface DailyGains {
+  food: number;
+  wood: number;
+  stone: number;
+  knowledge: number;
+  buildingsCompleted: number;
+}
+
 /**
- * Atualiza o progresso das missões diárias com base no novo saldo de recursos e população.
+ * Atualiza o progresso das missões diárias pelo que foi ACUMULADO no dia
+ * (produção do dia, não o saldo em estoque): gastar o recurso depois de
+ * produzi-lo não apaga o progresso. A missão de população continua usando
+ * a contagem atual de aldeões, e a de construção usa obras concluídas.
  */
 export function updateDailyMissionsProgress(
   missions: DailyMission[],
-  resources: Resources,
+  gains: DailyGains,
   villagersCount: number
 ): DailyMission[] {
   return (missions || []).map((m) => {
     if (m.claimed) return m;
     let curProgress = m.progress;
-    if (m.category === 'food') curProgress = Math.max(curProgress, resources.food);
-    if (m.category === 'wood') curProgress = Math.max(curProgress, resources.wood);
-    if (m.category === 'stone') curProgress = Math.max(curProgress, resources.stone);
-    if (m.category === 'knowledge') curProgress = Math.max(curProgress, resources.knowledge);
+    if (m.category === 'food') curProgress += gains.food;
+    if (m.category === 'wood') curProgress += gains.wood;
+    if (m.category === 'stone') curProgress += gains.stone;
+    if (m.category === 'knowledge') curProgress += gains.knowledge;
+    if (m.category === 'build') curProgress += gains.buildingsCompleted;
     if (m.category === 'villagers') curProgress = Math.max(curProgress, villagersCount);
 
     return {
@@ -81,10 +93,16 @@ export function advanceSimulationDay(
     isWinter
   );
 
-  // 3. Atualiza progresso das missões diárias
+  // 3. Atualiza progresso das missões diárias pelo produzido no dia
   const updatedMissions = updateDailyMissionsProgress(
     prevState.dailyMissions,
-    newResources,
+    {
+      food: rates.foodProduced,
+      wood: rates.wood,
+      stone: rates.stone,
+      knowledge: rates.knowledge,
+      buildingsCompleted: completedBuildings.length,
+    },
     prevState.villagers.length
   );
 
@@ -113,6 +131,16 @@ export function advanceSimulationDay(
     gameWon = true;
   }
 
+  // 6b. Fome pode matar: aldeão com saúde zerada morre ao fim do dia.
+  // Se não sobrar ninguém e a vitória ainda não veio, a vila acabou.
+  const survivors = updatedVillagers.filter((v) => (v.health ?? 100) > 0);
+  const deaths = updatedVillagers.length - survivors.length;
+  updatedVillagers = survivors;
+  let isGameOver = prevState.isGameOver;
+  if (!gameWon && updatedVillagers.length === 0) {
+    isGameOver = true;
+  }
+
   // 7. Sorteio de evento aleatório a cada 3 turnos
   let activeEvent: GameEvent | null = prevState.activeEvent;
   let shouldPlayAlert = false;
@@ -122,7 +150,11 @@ export function advanceSimulationDay(
     shouldPlayAlert = true;
   }
 
-  const combinedNote = [woodNote, eraNote].filter(Boolean).join(' ');
+  const deathNote =
+    deaths > 0
+      ? `💀 ${deaths} ${deaths === 1 ? 'aldeão morreu' : 'aldeões morreram'} de fome.`
+      : '';
+  const combinedNote = [woodNote, eraNote, deathNote].filter(Boolean).join(' ');
 
   // 8. Relatório da estação/turno
   const report: TurnReport = {
@@ -136,7 +168,7 @@ export function advanceSimulationDay(
     clayProduced: rates.clay,
     knowledgeProduced: rates.knowledge,
     completedBuildings,
-    populationChange: 0,
+    populationChange: -deaths,
     eventNote: combinedNote || undefined,
   };
 
@@ -156,6 +188,7 @@ export function advanceSimulationDay(
     activeEvent,
     lastTurnReport: report,
     gameWon,
+    isGameOver,
   };
 
   return {

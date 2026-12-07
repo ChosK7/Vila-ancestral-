@@ -2,6 +2,7 @@ import React from 'react';
 import { GameState } from '../types/game';
 import { Volume2, VolumeX, Shield, Users, RefreshCw, HelpCircle } from 'lucide-react';
 import { audio } from '../utils/audio';
+import { calculateDefense } from '../game/ResourceSystem';
 
 interface ResourceBarProps {
   gameState: GameState;
@@ -34,10 +35,8 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({
     0
   );
 
-  // Village Defense score
-  const guardsCount = villagers.filter((v) => v.job === 'guard').length;
-  const wallBonus = (buildings.stone_wall?.count || 0) * 50;
-  const totalDefense = guardsCount * 15 + wallBonus;
+  // Village Defense score (regra única em calculateDefense)
+  const totalDefense = calculateDefense(villagers, buildings);
 
   return (
     <header className="w-full bg-[#F5EAD9] border-b-3 border-[#33261D] shadow-sm px-4 py-2.5">

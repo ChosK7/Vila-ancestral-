@@ -72,7 +72,7 @@ export const INITIAL_VILLAGERS: Villager[] = [
     isWorking: false,
     trait: {
       name: 'Mãos Calejadas',
-      description: '+1 Trigo ao trabalhar como agricultor',
+      description: '+25% de produção como Agricultor',
       bonusJob: 'farmer',
       multiplier: 1.25,
     },
@@ -93,7 +93,7 @@ export const INITIAL_VILLAGERS: Villager[] = [
     isWorking: false,
     trait: {
       name: 'Voz da Sabedoria',
-      description: '+1 de Conhecimento se designada como Anciã',
+      description: '+25% de produção como Anciã',
       bonusJob: 'elder',
       multiplier: 1.25,
     },
@@ -107,7 +107,7 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
     description: 'Acumule 25 feixes de Trigo para nutrir os aldeões sem risco de fome.',
     category: 'food',
     target: 25,
-    progress: 20,
+    progress: 0,
     rewardText: '+30 XP, +10 Conhecimento',
     rewardXP: 30,
     rewardKnowledge: 10,
@@ -120,7 +120,7 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
     description: 'Derrube troncos e atinja 25 de Madeira para preparar novas construções.',
     category: 'wood',
     target: 25,
-    progress: 15,
+    progress: 0,
     rewardText: '+35 XP, Desbloqueia Construtor 🔨',
     rewardXP: 35,
     unlockJob: 'builder',
@@ -133,7 +133,7 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
     description: 'Extraia 12 blocos de Pedra pura da encosta rochosa.',
     category: 'stone',
     target: 12,
-    progress: 5,
+    progress: 0,
     rewardText: '+40 XP, +15 Conhecimento',
     rewardXP: 40,
     rewardKnowledge: 15,
@@ -590,7 +590,7 @@ export const RANDOM_EVENTS: GameEvent[] = [
     options: [
       {
         text: 'Nossos guardas empunham lanças e tochas',
-        effectText: 'Guardas repelem o ataque! +15 Defesa da moral',
+        effectText: 'Com guarda ou muralha: +10 Moral. Sem defesa: -10 Trigo e -10 Moral.',
         action: (state) => {
           const guardsCount = state.villagers.filter((v) => v.job === 'guard').length;
           if (guardsCount > 0 || (state.buildings.stone_wall && state.buildings.stone_wall.count > 0)) {
