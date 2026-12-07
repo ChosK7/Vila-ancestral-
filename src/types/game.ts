@@ -113,6 +113,14 @@ export interface GameEvent {
 
 export type Season = 'Primavera' | 'Verão' | 'Outono' | 'Inverno';
 
+export interface JournalEntry {
+  id: string;
+  turn: number;
+  year: number;
+  season: Season;
+  text: string;
+}
+
 export interface TurnReport {
   turn: number;
   year: number;
@@ -160,4 +168,10 @@ export interface GameState {
   soundEnabled: boolean;
   gameWon: boolean;
   zigguratStagesCompleted: number;
+  /** Crônica da jornada: entradas em ordem cronológica. */
+  journal: JournalEntry[];
+  /** Objetivos de era já cumpridos (ids de ERA_OBJECTIVES). */
+  completedObjectives: string[];
+  /** A introdução da história já foi apresentada ao jogador. */
+  introSeen: boolean;
 }

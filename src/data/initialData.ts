@@ -490,13 +490,23 @@ export const RANDOM_EVENTS: GameEvent[] = [
     options: [
       {
         text: 'Abençoar a colheita',
-        effectText: '+20 Trigo e +10 Moral na vila',
+        effectText: '+20 Trigo para os celeiros',
         action: (state) => ({
           resources: {
             ...state.resources,
             food: state.resources.food + 20,
           },
-          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 10) })),
+        }),
+      },
+      {
+        text: 'Celebrar com uma festa da colheita',
+        effectText: 'Gasta 5 Trigo; +20 Moral na vila',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            food: Math.max(0, state.resources.food - 5),
+          },
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 20) })),
         }),
       },
     ],
@@ -580,6 +590,16 @@ export const RANDOM_EVENTS: GameEvent[] = [
           },
         }),
       },
+      {
+        text: 'Vender o barro aos mercadores do rio',
+        effectText: 'Em vez da argila, +25 Madeira',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            wood: state.resources.wood + 25,
+          },
+        }),
+      },
     ],
   },
   {
@@ -608,6 +628,16 @@ export const RANDOM_EVENTS: GameEvent[] = [
           }
         },
       },
+      {
+        text: 'Apagar a fogueira e esperar em silêncio',
+        effectText: 'Gasta 5 Trigo em oferendas; sem confronto e sem perdas maiores',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            food: Math.max(0, state.resources.food - 5),
+          },
+        }),
+      },
     ],
   },
   {
@@ -625,6 +655,85 @@ export const RANDOM_EVENTS: GameEvent[] = [
             knowledge: state.resources.knowledge + 20,
           },
         }),
+      },
+      {
+        text: 'Ensinar o céu aos jovens da vila',
+        effectText: '+10 Conhecimento e +10 Moral',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            knowledge: state.resources.knowledge + 10,
+          },
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 10) })),
+        }),
+      },
+    ],
+  },
+  {
+    id: 'river_trader',
+    title: 'Mercador do Rio com Carga de Grãos',
+    description: 'Um mercador atracou sua canoa na margem com sacos de trigo e ofereceu troca: madeira boa por comida, ou argila por saber.',
+    imageTheme: 'trader',
+    options: [
+      {
+        text: 'Trocar madeira por trigo',
+        effectText: 'Gasta até 20 Madeira; +30 Trigo (proporcional ao pago)',
+        action: (state) => {
+          const paid = Math.min(20, state.resources.wood);
+          return {
+            resources: {
+              ...state.resources,
+              wood: state.resources.wood - paid,
+              food: state.resources.food + Math.round(paid * 1.5),
+            },
+          };
+        },
+      },
+      {
+        text: 'Trocar argila por conhecimento',
+        effectText: 'Gasta até 10 Argila; +15 Conhecimento (proporcional ao pago)',
+        action: (state) => {
+          const paid = Math.min(10, state.resources.clay);
+          return {
+            resources: {
+              ...state.resources,
+              clay: state.resources.clay - paid,
+              knowledge: state.resources.knowledge + Math.round(paid * 1.5),
+            },
+          };
+        },
+      },
+    ],
+  },
+  {
+    id: 'drought',
+    title: 'Seca no Vale',
+    description: 'O rio baixou e o sol castiga os campos. Os celeiros têm trigo, mas cada decisão agora pesa: racionar e aguentar, ou abrir os estoques e manter o ânimo da vila.',
+    imageTheme: 'scout',
+    options: [
+      {
+        text: 'Racionar água e comida',
+        effectText: 'Nada é gasto; -10 Moral na vila',
+        action: (state) => ({
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.max(20, v.morale - 10) })),
+        }),
+      },
+      {
+        text: 'Abrir os celeiros para todos',
+        effectText: 'Gasta até 15 Trigo; +1 Moral por trigo partilhado',
+        action: (state) => {
+          const shared = Math.min(15, state.resources.food);
+          return {
+            resources: {
+              ...state.resources,
+              food: state.resources.food - shared,
+            },
+            villagers: state.villagers.map((v) => ({
+              ...v,
+              morale: Math.min(100, v.morale + shared),
+            })),
+          };
+        },
       },
     ],
   },
@@ -668,4 +777,15 @@ export const INITIAL_STATE: GameState = {
   soundEnabled: true,
   gameWon: false,
   zigguratStagesCompleted: 0,
+  journal: [
+    {
+      id: 'j-1-0',
+      turn: 1,
+      year: 1,
+      season: 'Primavera',
+      text: '🌱 Enki e Inanna chegaram ao vale e acenderam a primeira fogueira. A história da vila começa.',
+    },
+  ],
+  completedObjectives: [],
+  introSeen: false,
 };
