@@ -43,8 +43,11 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
     ? Math.round(villagers.reduce((acc, v) => acc + v.morale, 0) / villagers.length)
     : 80;
 
+  // O painel expandido se ancora no cabeçalho (fixed, largura da tela) e
+  // não no botão: antes ele se centralizava no botão e ficava cortado
+  // na direita do celular.
   return (
-    <div className="relative">
+    <div>
       {/* Compact Trigger Button (Shown in the top header) */}
       <button
         onClick={() => {

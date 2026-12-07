@@ -35,6 +35,7 @@ import {
   ZoomOut,
   Move,
   Check,
+  ChevronDown,
   X,
 } from 'lucide-react';
 import { decimalToTimeString, timeStringToDecimal } from '../game/ScheduleSystem';
@@ -49,16 +50,6 @@ interface ThreeVillageSceneProps {
 }
 
 export type TimeOfDay = 'day' | 'sunset' | 'night' | 'dawn';
-
-export const TIME_OF_DAY_INFO: Record<
-  TimeOfDay,
-  { name: string; icon: string; description: string }
-> = {
-  day: { name: 'Dia Pleno', icon: '☀️', description: 'Sol radiante e céu azul no vale fértil' },
-  sunset: { name: 'Pôr do Sol', icon: '🌇', description: 'Crepúsculo âmbar e sombras longas' },
-  night: { name: 'Noite Sombria', icon: '🌙', description: 'Tons azulados, céu estrelado e fogueira viva' },
-  dawn: { name: 'Alvorada', icon: '🌅', description: 'Primeiros raios de sol e orvalho matinal' },
-};
 
 interface LightingPreset {
   skyColor: THREE.Color;
@@ -105,16 +96,17 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingPreset> = {
     moonOpacity: 0.35,
   },
   night: {
-    // tons azulados e sombrios de noite
-    skyColor: new THREE.Color(0x0f172a),
-    fogColor: new THREE.Color(0x1e293b),
-    fogDensity: 0.028,
-    ambientColor: new THREE.Color(0x172554),
-    ambientIntensity: 0.32,
+    // Noite azulada, mas com luz mínima para a vila continuar visível
+    // (antes ficava quase preta no celular).
+    skyColor: new THREE.Color(0x1e293b),
+    fogColor: new THREE.Color(0x273449),
+    fogDensity: 0.022,
+    ambientColor: new THREE.Color(0x2c3a5e),
+    ambientIntensity: 0.55,
     sunColor: new THREE.Color(0x60a5fa), // luar azulado límpido
-    sunIntensity: 0.38,
+    sunIntensity: 0.6,
     sunPos: new THREE.Vector3(-18, 26, -18),
-    groundColor: new THREE.Color(0x55493d),
+    groundColor: new THREE.Color(0x6b5d4c),
     campfireLightIntensity: 3.8, // fogueira brilhando intensamente no escuro!
     starsOpacity: 0.92,
     moonOpacity: 1.0,
@@ -219,6 +211,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   // Move Facility Mode states
   const [isMoveMode, setIsMoveMode] = useState(false);
+  const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
 
   // Dicas de controle ("Arraste para girar", etc.): aparecem só até o
   // jogador dispensá-las uma vez; depois ficam guardadas.
@@ -341,11 +334,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const currentSkyColorRef = useRef<THREE.Color>(new THREE.Color(0xdce7eb));
   const currentFogColorRef = useRef<THREE.Color>(new THREE.Color(0xdce7eb));
 
-  // Time of Day State driven directly by continuous gameState.gameHour
-  const [timeOfDayOverride, setTimeOfDayOverride] = useState<'auto' | TimeOfDay>('auto');
-
+  // Time of Day driven ONLY by the continuous gameState.gameHour: the
+  // player cannot change day/night manually (removed in Fase 3).
   const effectiveTimeOfDay: TimeOfDay = useMemo(() => {
-    if (timeOfDayOverride !== 'auto') return timeOfDayOverride;
     const hour = gameState.gameHour ?? 6.0;
     // 05:30 - 08:00 -> Alvorada / Amanhecer
     if (hour >= 5.5 && hour < 8.0) return 'dawn';
@@ -355,7 +346,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     if (hour >= 17.5 && hour < 19.5) return 'sunset';
     // 19.5 - 05.30 -> Noite Sombria
     return 'night';
-  }, [gameState.gameHour, timeOfDayOverride]);
+  }, [gameState.gameHour]);
 
   const currentRoutine = useMemo(() => {
     return getCelestialTimeInfo(gameState.gameHour ?? 6.0).routine;
@@ -1562,11 +1553,20 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   };
 
   // 5. Mouse / Touch Orbit Controls & Raycasting Selection
+  // Dispensar as dicas no primeiro arrastar: quem já girou a cena não
+  // precisa mais delas, e elas param de brigar com o botão de tarefas.
+  const dismissHintsOnce = () => {
+    if (!hintsVisible) return;
+    markHintsSeen(typeof localStorage !== 'undefined' ? localStorage : null);
+    setHintsVisible(false);
+  };
+
   const handleMouseDown = (e: React.MouseEvent) => {
     isDraggingRef.current = true;
     hasDraggedRef.current = false;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     isRightClickRef.current = e.button === 2;
+    dismissHintsOnce();
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -1589,7 +1589,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       camAngleRef.current.theta -= dx * 0.007;
       camAngleRef.current.phi = Math.max(
         0.2,
-        Math.min(Math.PI / 2.1, camAngleRef.current.phi - dy * 0.007)
+        Math.min(Math.PI / 2.6, camAngleRef.current.phi - dy * 0.007)
       );
     }
     updateCameraPosition();
@@ -1602,7 +1602,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const handleWheel = (e: React.WheelEvent) => {
     camAngleRef.current.radius = Math.max(
       5,
-      Math.min(32, camAngleRef.current.radius + e.deltaY * 0.02)
+      Math.min(24, camAngleRef.current.radius + e.deltaY * 0.02)
     );
     updateCameraPosition();
   };
@@ -1613,6 +1613,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       isDraggingRef.current = true;
       hasDraggedRef.current = false;
       dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      dismissHintsOnce();
     } else if (e.touches.length === 2) {
       isDraggingRef.current = false;
       const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -1633,7 +1634,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       camAngleRef.current.theta -= dx * 0.007;
       camAngleRef.current.phi = Math.max(
         0.2,
-        Math.min(Math.PI / 2.1, camAngleRef.current.phi - dy * 0.007)
+        Math.min(Math.PI / 2.6, camAngleRef.current.phi - dy * 0.007)
       );
       updateCameraPosition();
     } else if (e.touches.length === 2 && touchStartDistRef.current !== null) {
@@ -1645,7 +1646,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
       camAngleRef.current.radius = Math.max(
         5,
-        Math.min(32, camAngleRef.current.radius + pinchDelta * 0.05)
+        Math.min(24, camAngleRef.current.radius + pinchDelta * 0.05)
       );
       updateCameraPosition();
     }
@@ -1707,7 +1708,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
           audio.playStone();
           const cfg = DEFAULT_FACILITY_CONFIGS[selectedFacilityId];
-          setMoveToast(`✓ ${cfg?.name || selectedFacilityId} movido para (${newX}, ${newZ})!`);
+          setMoveToast(`✓ ${cfg?.name || selectedFacilityId} movido!`);
           return;
         }
       }
@@ -1810,73 +1811,77 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     >
       {/* 3D View Controls HUD Bar (Positioned below top game header) */}
       <div className="absolute top-16 right-3 sm:right-4 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
-        {/* Camera Preset Quick Buttons focused on Work Areas */}
-        <div className="pointer-events-auto bg-[#FDFBF7]/95 backdrop-blur-xs border-2 border-[#33261D] p-1 rounded-xl shadow-md flex items-center gap-1 overflow-x-auto max-w-[85vw] sm:max-w-none">
-          <button
-            onClick={() => resetCamera('overview')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Visão Geral da Aldeia"
-          >
-            Geral
-          </button>
-          <button
-            onClick={() => resetCamera('fields')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Campos de Trigo (Agricultores)"
-          >
-            🌾 Trigo
-          </button>
-          <button
-            onClick={() => resetCamera('forest')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Floresta de Coníferas (Lenhadores)"
-          >
-            🪵 Floresta
-          </button>
-          <button
-            onClick={() => resetCamera('quarry')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Pedreira de Rochas (Pedreiros)"
-          >
-            🪨 Pedreira
-          </button>
-          <button
-            onClick={() => resetCamera('clay')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Margem Fluvial de Argila (Oleiros)"
-          >
-            🧱 Argila
-          </button>
-          <button
-            onClick={() => resetCamera('builder')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Canteiro de Obras (Construtores)"
-          >
-            🔨 Obras
-          </button>
-          <button
-            onClick={() => resetCamera('camp')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Centro / Fogueira da Vila"
-          >
-            🛖 Centro
-          </button>
+        {/* Camera Presets — um só botão "Câmera" com menu, em vez da faixa
+            rolável que ocupava uma linha inteira e cortava os nomes */}
+        <div className="pointer-events-auto relative">
+          <div className="bg-[#FDFBF7]/95 backdrop-blur-xs border-2 border-[#33261D] p-1 rounded-xl shadow-md flex items-center gap-1">
+            <button
+              onClick={() => {
+                audio.playWood();
+                setCameraMenuOpen(!cameraMenuOpen);
+              }}
+              className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
+                cameraMenuOpen ? 'bg-[#33261D] text-white' : 'text-stone-700 hover:bg-[#EFE4CE]'
+              }`}
+              title="Ir para um ponto da vila"
+            >
+              <span className="text-sm">📷</span>
+              <span className="hidden sm:inline">Câmera</span>
+              <ChevronDown size={12} />
+            </button>
 
-          <div className="h-4 w-px bg-stone-300 mx-1"></div>
+            <div className="h-4 w-px bg-stone-300 mx-1"></div>
 
-          <button
-            onClick={() => setFollowVillager(!followVillager)}
-            disabled={!selectedVillagerId}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1 transition-colors ${
-              followVillager
-                ? 'bg-[#E5B84B] text-[#2C241E] shadow-xs'
-                : 'text-stone-700 hover:bg-[#EFE4CE] disabled:opacity-40'
-            }`}
-            title="Seguir com a câmera"
-          >
-            <Eye size={13} />
-            <span>Seguir</span>
-          </button>
+            <button
+              onClick={() => setFollowVillager(!followVillager)}
+              disabled={!selectedVillagerId}
+              className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1 transition-colors ${
+                followVillager
+                  ? 'bg-[#E5B84B] text-[#2C241E] shadow-xs'
+                  : 'text-stone-700 hover:bg-[#EFE4CE] disabled:opacity-40'
+              }`}
+              title="Seguir com a câmera"
+            >
+              <Eye size={13} />
+              <span>Seguir</span>
+            </button>
+          </div>
+
+          {cameraMenuOpen && (
+            <>
+              <button
+                className="fixed inset-0 z-10 cursor-default"
+                onClick={() => setCameraMenuOpen(false)}
+                aria-label="Fechar menu da câmera"
+              />
+              <div className="absolute right-0 top-full mt-2 z-20 w-52 bg-[#FDFBF7] border-2 border-[#33261D] rounded-xl shadow-2xl p-1 flex flex-col">
+                {(
+                  [
+                    ['overview', '🌍 Geral', 'Visão Geral da Aldeia'],
+                    ['fields', '🌾 Trigo', 'Campos de Trigo (Agricultores)'],
+                    ['forest', '🪵 Floresta', 'Floresta de Coníferas (Lenhadores)'],
+                    ['quarry', '🪨 Pedreira', 'Pedreira de Rochas (Pedreiros)'],
+                    ['clay', '🧱 Argila', 'Margem Fluvial de Argila (Oleiros)'],
+                    ['builder', '🔨 Obras', 'Canteiro de Obras (Construtores)'],
+                    ['camp', '🛖 Centro', 'Centro / Fogueira da Vila'],
+                  ] as const
+                ).map(([preset, label, title]) => (
+                  <button
+                    key={preset}
+                    onClick={() => {
+                      audio.playWood();
+                      resetCamera(preset);
+                      setCameraMenuOpen(false);
+                    }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left transition-colors cursor-pointer"
+                    title={title}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Move Facility Mode Toggle Button */}
@@ -1900,42 +1905,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             <Move size={13} />
             <span className="hidden sm:inline">{isMoveMode ? 'Mover Ativo' : 'Mover'}</span>
             <span className="sm:hidden">{isMoveMode ? 'Ativo' : 'Mover'}</span>
-          </button>
-        </div>
-
-        {/* Time of Day / Atmospheric Lighting Badge & Cycle Button */}
-        <div className="pointer-events-auto bg-[#FDFBF7]/95 backdrop-blur-xs border-2 border-[#33261D] p-1 rounded-xl shadow-md flex items-center gap-1.5">
-          <button
-            onClick={() => {
-              audio.playWood();
-              // Cycle through: auto -> day -> sunset -> night -> dawn -> auto
-              const next: Record<string, 'auto' | TimeOfDay> = {
-                auto: 'day',
-                day: 'sunset',
-                sunset: 'night',
-                night: 'dawn',
-                dawn: 'auto',
-              };
-              setTimeOfDayOverride(next[timeOfDayOverride]);
-            }}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-              effectiveTimeOfDay === 'night'
-                ? 'bg-[#0f172a] text-[#93c5fd] shadow-xs'
-                : effectiveTimeOfDay === 'sunset'
-                ? 'bg-[#7c2d12] text-[#fed7aa] shadow-xs'
-                : effectiveTimeOfDay === 'dawn'
-                ? 'bg-[#581c87] text-[#f5d0fe] shadow-xs'
-                : 'bg-[#FAF3E7] text-amber-950 hover:bg-[#EFE4CE]'
-            }`}
-            title={`Iluminação: ${TIME_OF_DAY_INFO[effectiveTimeOfDay].name}. Alterna suavemente entre dia e noite.`}
-          >
-            <span className="text-sm">{TIME_OF_DAY_INFO[effectiveTimeOfDay].icon}</span>
-            <span className="hidden sm:inline">{TIME_OF_DAY_INFO[effectiveTimeOfDay].name}</span>
-            {timeOfDayOverride === 'auto' ? (
-              <span className="hidden sm:inline text-[10px] opacity-75 font-mono">(Automático)</span>
-            ) : (
-              <span className="hidden sm:inline text-[10px] bg-white/20 px-1 rounded font-mono">Fixo</span>
-            )}
           </button>
         </div>
       </div>

@@ -43,6 +43,7 @@ import {
   Edit2,
   Hammer,
   HelpCircle,
+  Menu,
   Play,
   RotateCcw,
   Volume2,
@@ -76,6 +77,7 @@ export default function App() {
   const [isTechTreeOpen, setIsTechTreeOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isStoryOpen, setIsStoryOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
 
   // Player name editing state
@@ -516,7 +518,7 @@ export default function App() {
               audio.playWood();
               setIsBuildingDrawerOpen(!isBuildingDrawerOpen);
             }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs hidden sm:flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
               isBuildingDrawerOpen
                 ? 'bg-[#33261D] text-white border-[#33261D]'
                 : 'bg-[#FFFDF9] text-stone-900 border-[#33261D] hover:bg-[#EBDDC8]'
@@ -533,7 +535,7 @@ export default function App() {
               audio.playWood();
               setIsTechTreeOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden sm:flex items-center gap-1.5 shadow-xs cursor-pointer"
             title="Pesquisas tecnológicas"
           >
             <BookOpen size={14} />
@@ -546,47 +548,123 @@ export default function App() {
               audio.playWood();
               setIsStoryOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden sm:flex items-center gap-1.5 shadow-xs cursor-pointer"
             title="História, objetivos e crônica da vila"
           >
             <span className="text-sm">📖</span>
             <span className="hidden sm:inline">História</span>
           </button>
 
-          {/* Automatic Celestial Time Cycle (Sun icon in day, Moon icon in night, automatically advancing) */}
-          <CelestialTimeCycle
-            gameState={gameState}
-            onTogglePause={handleTogglePause}
-          />
+          {/* Relógio no topo só no desktop: no celular ele vira um indicador
+              flutuante sobre a cena, para o cabeçalho caber na tela */}
+          <div className="hidden md:block">
+            <CelestialTimeCycle
+              gameState={gameState}
+              onTogglePause={handleTogglePause}
+            />
+          </div>
 
-          {/* Sound Toggle */}
-          <button
-            onClick={handleToggleSound}
-            className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#EFE4CE] transition-colors"
-            title={gameState.soundEnabled ? 'Silenciar som' : 'Ativar som'}
-          >
-            {gameState.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-          </button>
+          {/* Sound / Help / Reset — só no desktop, no celular vão para o menu ⋯ */}
+          <div className="hidden md:flex items-center gap-1.5">
+            <button
+              onClick={handleToggleSound}
+              className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#EFE4CE] transition-colors"
+              title={gameState.soundEnabled ? 'Silenciar som' : 'Ativar som'}
+            >
+              {gameState.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
 
-          {/* Help */}
-          <button
-            onClick={() => setIsHelpOpen(true)}
-            className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#EFE4CE] transition-colors"
-            title="Ajuda e Manual"
-          >
-            <HelpCircle size={14} />
-          </button>
+            <button
+              onClick={() => setIsHelpOpen(true)}
+              className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#EFE4CE] transition-colors"
+              title="Ajuda e Manual"
+            >
+              <HelpCircle size={14} />
+            </button>
 
-          {/* Reset */}
-          <button
-            onClick={handleResetGame}
-            className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-red-50 hover:text-red-700 transition-colors"
-            title="Reiniciar Jogo"
-          >
-            <RotateCcw size={14} />
-          </button>
+            <button
+              onClick={handleResetGame}
+              className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-red-50 hover:text-red-700 transition-colors"
+              title="Reiniciar Jogo"
+            >
+              <RotateCcw size={14} />
+            </button>
+          </div>
+
+          {/* Menu ⋯ do celular: Construir, Pesquisas, História, Som, Ajuda, Reiniciar */}
+          <div className="relative md:hidden">
+            <button
+              onClick={() => {
+                audio.playWood();
+                setIsMobileMenuOpen(!isMobileMenuOpen);
+              }}
+              className={`p-1.5 rounded-lg border-2 border-[#33261D] transition-colors cursor-pointer ${
+                isMobileMenuOpen ? 'bg-[#33261D] text-white' : 'bg-[#FFFBF5] text-stone-700'
+              }`}
+              title="Menu"
+              aria-label="Menu"
+            >
+              <Menu size={14} />
+            </button>
+
+            {isMobileMenuOpen && (
+              <>
+                <button
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  aria-label="Fechar menu"
+                />
+                <div className="absolute right-0 top-full mt-2 z-50 w-52 bg-[#FDFBF7] border-2 border-[#33261D] rounded-xl shadow-2xl p-1 flex flex-col">
+                  <button
+                    onClick={() => { audio.playWood(); setIsBuildingDrawerOpen(!isBuildingDrawerOpen); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    🔨 Construir
+                  </button>
+                  <button
+                    onClick={() => { audio.playWood(); setIsTechTreeOpen(true); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    📚 Pesquisas
+                  </button>
+                  <button
+                    onClick={() => { audio.playWood(); setIsStoryOpen(true); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    📖 História
+                  </button>
+                  <button
+                    onClick={() => { handleToggleSound(); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    {gameState.soundEnabled ? '🔊 Silenciar som' : '🔇 Ativar som'}
+                  </button>
+                  <button
+                    onClick={() => { audio.playWood(); setIsHelpOpen(true); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    ❓ Ajuda
+                  </button>
+                  <button
+                    onClick={() => { setIsMobileMenuOpen(false); handleResetGame(); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-red-50 text-red-700 text-left cursor-pointer"
+                  >
+                    ↺ Reiniciar jogo
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
+
+      {/* Relógio flutuante no celular (fora do topo) */}
+      <div className="fixed top-16 left-3 z-20 md:hidden pointer-events-auto">
+        <CelestialTimeCycle
+          gameState={gameState}
+          onTogglePause={handleTogglePause}
+        />
+      </div>
 
       {/* 3. BOTTOM FLOATING DOCK: Expandable Task Assignment Bar */}
       <div className="fixed bottom-3 left-3 right-3 sm:left-6 sm:right-6 z-20 pointer-events-none">
