@@ -9,6 +9,9 @@ import React, { useEffect } from 'react';
 import { GameState } from '../types/game';
 import { processMealConsumption } from './ResourceSystem';
 import { updateVillagerWorkStatus } from './ScheduleSystem';
+import { resolveFirstNight } from './OpeningSystem';
+import { FIRST_NIGHT_EVENT } from '../data/initialData';
+import { addJournalEntry } from './StorySystem';
 import { audio } from '../utils/audio';
 
 export const REAL_DAY_DURATION_SECONDS = 900;
@@ -124,7 +127,7 @@ export function processGameTimeTick(
   // Atualiza estado de trabalho individual de cada aldeão com base na hora e expediente
   updatedVillagers = updateVillagerWorkStatus(updatedVillagers, nextHour);
 
-  return {
+  const baseState: GameState = {
     ...prev,
     gameHour: nextHour,
     resources: {
@@ -133,6 +136,43 @@ export function processGameTimeTick(
     },
     villagers: updatedVillagers,
   };
+
+  // Abertura (Fase 4): a primeira noite resolve-se uma única vez, quando o
+  // relógio entra no descanso do dia 1 (21:30). Saves antigos não têm o
+  // campo campfireLit — neles a fogueira já existia, então conta como acesa.
+  const firstNight = resolveFirstNight({
+    turn: prev.turn,
+    gameHour: nextHour,
+    campfireLit: prev.campfireLit ?? true,
+    firstNightResolved: prev.firstNightResolved,
+  });
+
+  if (firstNight === 'darkness-gameover') {
+    return {
+      ...baseState,
+      isGameOver: true,
+      gameOverReason: 'darkness',
+      firstNightResolved: true,
+      journal: addJournalEntry(
+        baseState,
+        '🌑 Sem o fogo, a escuridão se adensou e se aproximou. Não foram lobos — algo desconhecido se moveu dentro do breu e tragou Enki e Inanna.'
+      ),
+    };
+  }
+
+  if (firstNight === 'eyes-event') {
+    return {
+      ...baseState,
+      activeEvent: FIRST_NIGHT_EVENT,
+      firstNightResolved: true,
+      journal: addJournalEntry(
+        baseState,
+        '👁️ Na primeira noite, olhos brilharam na escuridão além do fogo. A chama os manteve afastados.'
+      ),
+    };
+  }
+
+  return baseState;
 }
 
 /**

@@ -11,9 +11,9 @@ export const INTRO_STORY = {
   title: 'A Chegada ao Vale',
   subtitle: 'Primavera, Ano 1 — o começo de tudo',
   paragraphs: [
-    'Enki e Inanna caminharam por muitas luas até encontrar este vale. O rio corre manso entre as colinas, o trigo selvagem balança ao vento e a terra, pisada pela primeira vez, parece prometer fartura.',
-    'Eles não trouxeram nada além de duas foices de sílex, um punhado de sementes e uma promessa feita ao redor da primeira fogueira: aqui, erguerão uma vila que há de durar mais que eles.',
-    'Você é o Líder da Vila. Cada decisão — quem planta, quem corta madeira, o que pesquisar, o que construir — escreve o próximo capítulo dessa história. Se a vila sobreviver às estações, ao inverno e à fome, um dia o Grande Zigurate tocará o céu.',
+    'Enki e Inanna acordam em um lugar que não reconhecem. Não sabem como foram parar ali — só sabem que o sol já vai baixo e a noite vem chegando. O instinto de sobrevivência fala mais alto: antes que o dia finde, é preciso se aquecer.',
+    'Com pedaços de madeira recolhidos ao redor, eles fazem o primeiro fogo. Na primeira noite, a floresta não dorme: sons de animais, galhos estalando... e, na escuridão, pares de olhos que os observam.',
+    'Você é o Líder da Vila. Designe os dois para recolher madeira e acenda a fogueira antes que a noite caia — sem o fogo, as trevas se aproximam. Se a vila sobreviver às estações, ao inverno e à fome, um dia o Grande Zigurate tocará o céu.',
   ],
 };
 

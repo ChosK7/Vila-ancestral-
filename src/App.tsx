@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { GameState, JobType, Villager } from './types/game';
-import { INITIAL_STATE, RANDOM_EVENTS } from './data/initialData';
+import { FIRST_NIGHT_EVENT, INITIAL_STATE, RANDOM_EVENTS } from './data/initialData';
 import { ThreeVillageScene } from './three/ThreeVillageScene';
 import { ExpandableResourceBar } from './components/ExpandableResourceBar';
 import { TaskAssignmentBar } from './components/TaskAssignmentBar';
@@ -37,6 +37,7 @@ import {
   startBuildingConstruction,
 } from './game/BuildingSystem';
 import { advanceSimulationDay } from './game/Simulation';
+import { CAMPFIRE_WOOD_COST, canLightCampfire } from './game/OpeningSystem';
 import { updateVillagerWorkStatus } from './game/ScheduleSystem';
 import {
   BookOpen,
@@ -59,8 +60,16 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.activeEvent) {
-          const canonical = RANDOM_EVENTS.find((e) => e.id === parsed.activeEvent.id);
+          const canonical =
+            RANDOM_EVENTS.find((e) => e.id === parsed.activeEvent.id) ||
+            (parsed.activeEvent.id === FIRST_NIGHT_EVENT.id ? FIRST_NIGHT_EVENT : null);
           parsed.activeEvent = canonical || null;
+        }
+        // Migração da abertura (Fase 4): saves antigos não têm campfireLit
+        // — neles a fogueira já existia acesa e a noite 1 já passou.
+        if (parsed.campfireLit === undefined) {
+          parsed.campfireLit = true;
+          parsed.firstNightResolved = true;
         }
         return parsed;
       }
@@ -358,7 +367,9 @@ export default function App() {
     if (!gameState.activeEvent) return;
 
     // Look up canonical event to guarantee action function exists even if state had been serialized
-    const canonicalEvent = RANDOM_EVENTS.find((e) => e.id === gameState.activeEvent?.id);
+    const canonicalEvent =
+      RANDOM_EVENTS.find((e) => e.id === gameState.activeEvent?.id) ||
+      (gameState.activeEvent?.id === FIRST_NIGHT_EVENT.id ? FIRST_NIGHT_EVENT : undefined);
     const targetOption = canonicalEvent?.options[optionIndex] || gameState.activeEvent.options[optionIndex];
 
     if (targetOption && typeof targetOption.action === 'function') {
@@ -401,6 +412,26 @@ export default function App() {
   const handleRestartAfterGameOver = () => {
     localStorage.removeItem(STORAGE_KEY);
     setGameState(INITIAL_STATE);
+  };
+
+  // Abertura (Fase 4): acender a primeira fogueira. Custa madeira, é
+  // instantâneo e só existe enquanto a fogueira ainda não foi acesa.
+  const handleLightCampfire = () => {
+    if (gameState.campfireLit) return;
+    if (!canLightCampfire(gameState.resources.wood)) return;
+    audio.playWood();
+    setGameState((prev) => ({
+      ...prev,
+      resources: {
+        ...prev.resources,
+        wood: prev.resources.wood - CAMPFIRE_WOOD_COST,
+      },
+      campfireLit: true,
+      journal: addJournalEntry(
+        prev,
+        '🔥 A primeira fogueira foi acesa. A chama afasta o breu — a noite não os pegará desprevenidos.'
+      ),
+    }));
   };
 
   // Real-time small deposit from 3D villager carrying goods to storehouse
@@ -686,6 +717,28 @@ export default function App() {
         />
       </div>
 
+      {/* Abertura (Fase 4): lembrete da primeira fogueira até ela ser acesa */}
+      {!gameState.campfireLit && !gameState.isGameOver && (
+        <div className="fixed left-1/2 -translate-x-1/2 z-30 top-[7.5rem] md:top-16 w-[calc(100vw-1.5rem)] max-w-md pointer-events-auto">
+          <div className="bg-[#2B1A12]/95 border-2 border-amber-500/70 rounded-2xl shadow-2xl px-4 py-3 text-center">
+            <p className="text-amber-200 font-display font-black text-sm leading-tight">
+              🔥 A noite cai às 21:30 — acenda a fogueira!
+            </p>
+            <p className="text-amber-100/80 text-xs mt-1">
+              Madeira recolhida: {gameState.resources.wood}/{CAMPFIRE_WOOD_COST}. Designe
+              aldeões para a coleta e acenda o fogo antes que escureça.
+            </p>
+            <button
+              onClick={handleLightCampfire}
+              disabled={!canLightCampfire(gameState.resources.wood)}
+              className="mt-2 px-5 py-2 rounded-xl bg-amber-500 text-[#2B1A12] font-bold text-sm hover:bg-amber-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Acender Fogueira ({CAMPFIRE_WOOD_COST} madeiras)
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 3. BOTTOM FLOATING DOCK: Expandable Task Assignment Bar */}
       <div className="fixed bottom-3 left-3 right-3 sm:left-6 sm:right-6 z-20 pointer-events-none">
         <TaskAssignmentBar
@@ -776,17 +829,37 @@ export default function App() {
       {gameState.isGameOver && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="w-full max-w-md bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl px-6 py-8 text-center">
-            <div className="text-5xl mb-3">💀</div>
+            <div className="text-5xl mb-3">
+              {gameState.gameOverReason === 'darkness' ? '🌑' : '💀'}
+            </div>
             <h2 className="font-display font-extrabold text-2xl text-[#2B241E]">
-              A vila não resistiu
+              {gameState.gameOverReason === 'darkness'
+                ? 'A escuridão os tragou'
+                : 'A vila não resistiu'}
             </h2>
-            <p className="text-sm text-stone-600 font-medium mt-2">
-              Todos os aldeões morreram de fome. A fogueira se apagou no ano{' '}
-              {gameState.year}, dia {gameState.turn}.
-            </p>
-            <p className="text-xs text-stone-500 mt-2">
-              Dica: mantenha agricultores trabalhando e estoque de trigo antes do inverno.
-            </p>
+            {gameState.gameOverReason === 'darkness' ? (
+              <>
+                <p className="text-sm text-stone-600 font-medium mt-2">
+                  Sem o fogo, as trevas se adensaram e se aproximaram de Enki e
+                  Inanna na primeira noite. Não foram lobos — algo desconhecido se
+                  moveu dentro do breu e os dois se foram.
+                </p>
+                <p className="text-xs text-stone-500 mt-2">
+                  Dica: recolha madeira durante o dia 1 e acenda a fogueira antes
+                  das 21:30. O fogo é o que mantém o breu afastado.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-stone-600 font-medium mt-2">
+                  Todos os aldeões morreram de fome. A fogueira se apagou no ano{' '}
+                  {gameState.year}, dia {gameState.turn}.
+                </p>
+                <p className="text-xs text-stone-500 mt-2">
+                  Dica: mantenha agricultores trabalhando e estoque de trigo antes do inverno.
+                </p>
+              </>
+            )}
             <button
               onClick={handleRestartAfterGameOver}
               className="mt-6 px-6 py-3 rounded-2xl bg-[#33261D] text-white font-bold text-sm hover:bg-[#4A3A2C] transition-colors"

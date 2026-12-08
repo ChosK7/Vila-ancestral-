@@ -259,10 +259,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     ];
 
     const { buildings, zigguratStagesCompleted } = gameState;
-    const huts = buildings.hut?.count || 1;
+    const huts = buildings.hut?.count || 0;
     const stone = buildings.stone_dwelling?.count || 0;
 
-    list.push({ id: 'shelter_1', name: 'Moradia 1', icon: '🛖', description: 'Primeira moradia dos aldeões' });
+    // Abertura (Fase 4): a fogueira só pode ser movida depois de acesa, e
+    // a primeira moradia só existe depois que a primeira cabana é construída.
+    if (gameState.campfireLit === false) {
+      const campIdx = list.findIndex((f) => f.id === 'campfire');
+      if (campIdx >= 0) list.splice(campIdx, 1);
+    }
+    if (huts > 0 || stone > 0) {
+      list.push({ id: 'shelter_1', name: 'Moradia 1', icon: '🛖', description: 'Primeira moradia dos aldeões' });
+    }
     if (huts > 1 || stone > 1) {
       list.push({ id: 'shelter_2', name: 'Moradia 2', icon: '🛖', description: 'Segunda habitação' });
     }
@@ -283,7 +291,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
 
     return list;
-  }, [gameState.buildings, gameState.zigguratStagesCompleted]);
+  }, [gameState.buildings, gameState.zigguratStagesCompleted, gameState.campfireLit]);
 
   // Reset facility positions to default
   const handleResetFacilityPositions = () => {
@@ -912,13 +920,14 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     };
 
     // Starter or built huts
-    const hutsCount = buildings.hut?.count || 1;
+    const hutsCount = buildings.hut?.count || 0;
     const stoneDwellingsCount = buildings.stone_dwelling?.count || 0;
 
-    // Main starter shelter
+    // Main starter shelter — só existe depois que a primeira cabana ou
+    // casa de pedra é construída (Fase 4: a vila começa sem nada).
     if (stoneDwellingsCount > 0) {
       registerBuilding('shelter_1', createStoneDwellingMesh(), { x: -2.8, z: -1.8 });
-    } else {
+    } else if (hutsCount > 0) {
       registerBuilding('shelter_1', createHutMesh(), { x: -2.8, z: -1.8 });
     }
 
@@ -952,6 +961,21 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       registerBuilding('ziggurat', createZigguratMesh(Math.max(1, zigguratStagesCompleted)), { x: 0, z: -14.0 });
     }
   }, [gameState.buildings, gameState.zigguratStagesCompleted, facilityPositions]);
+
+  // 2b. Abertura (Fase 4): a fogueira só existe na cena depois de acesa.
+  // Enquanto apagada, ela some da cena e não pode ser selecionada nem
+  // movida (sai de facilityGroupsRef, então o raycast não a alcança).
+  useEffect(() => {
+    const camp = campfireGroupRef.current;
+    if (!camp) return;
+    const lit = gameState.campfireLit ?? true;
+    camp.visible = lit;
+    if (lit) {
+      facilityGroupsRef.current.set('campfire', camp);
+    } else {
+      facilityGroupsRef.current.delete('campfire');
+    }
+  }, [gameState.campfireLit]);
 
   // 3. Synchronize 3D Villagers
   useEffect(() => {

@@ -151,7 +151,9 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     category: 'housing',
     cost: { wood: 20 },
     requiredEra: 1,
-    count: 1,
+    // Abertura (Fase 4): a vila começa sem nada — nem cabana. A primeira
+    // cabana é construída pelo jogador depois da primeira fogueira.
+    count: 0,
     housingCap: 2,
     benefitsDescription: '+2 Vagas para aldeões',
     icon: 'hut',
@@ -739,6 +741,42 @@ export const RANDOM_EVENTS: GameEvent[] = [
   },
 ];
 
+/**
+ * Evento roteirizado da primeira noite (Fase 4 — abertura). Não é sorteio:
+ * dispara uma única vez, na noite do dia 1, se a fogueira estiver acesa.
+ * Sem a fogueira, a noite 1 termina em derrota pelas trevas (ver
+ * OpeningSystem.resolveFirstNight), nunca neste evento.
+ */
+export const FIRST_NIGHT_EVENT: GameEvent = {
+  id: 'first_night_eyes',
+  title: 'Olhos na Escuridão',
+  description:
+    'A primeira noite caiu. Da floresta vêm sons de animais, galhos estalando — e, na escuridão além do círculo de luz, pares de olhos que observam os dois. Não são lobos. Algo desconhecido se move dentro do breu, esperando o fogo fraquejar.',
+  imageTheme: 'darkness',
+  options: [
+    {
+      text: 'Manter o fogo alto a noite toda',
+      effectText: 'O fogo arde forte; os olhos recuam. +10 Moral',
+      action: (state) => ({
+        villagers: state.villagers.map((v) => ({
+          ...v,
+          morale: Math.min(100, v.morale + 10),
+        })),
+      }),
+    },
+    {
+      text: 'Apagar as brasas e vigiar em silêncio',
+      effectText: 'Vocês passam a noite em vigília, de olhos abertos. +10 Conhecimento',
+      action: (state) => ({
+        resources: {
+          ...state.resources,
+          knowledge: state.resources.knowledge + 10,
+        },
+      }),
+    },
+  ],
+};
+
 export const INITIAL_STATE: GameState = {
   playerName: 'Líder da Vila',
   playerNameLocked: false,
@@ -757,9 +795,12 @@ export const INITIAL_STATE: GameState = {
   dayOfSeason: 1,
   currentEra: 1,
   resources: {
-    food: 20,
-    wood: 15,
-    stone: 5,
+    // Abertura (Fase 4): a vila começa com o básico — um pouco de comida
+    // que os dois carregavam, e mais nada. Madeira, pedra e argila precisam
+    // ser recolhidas e exploradas a partir do zero.
+    food: 6,
+    wood: 0,
+    stone: 0,
     clay: 0,
     knowledge: 0,
   },
@@ -784,9 +825,12 @@ export const INITIAL_STATE: GameState = {
       turn: 1,
       year: 1,
       season: 'Primavera',
-      text: '🌱 Enki e Inanna chegaram ao vale e acenderam a primeira fogueira. A história da vila começa.',
+      text: '🌱 Enki e Inanna acordaram num lugar desconhecido, sem saber como foram parar ali. Antes que a noite caia, precisam de fogo.',
     },
   ],
   completedObjectives: [],
   introSeen: false,
+  // Abertura (Fase 4): a primeira fogueira ainda não foi acesa.
+  campfireLit: false,
+  firstNightResolved: false,
 };

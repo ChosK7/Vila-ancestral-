@@ -1,0 +1,99 @@
+import { describe, expect, test } from 'bun:test';
+import { FIRST_NIGHT_EVENT, INITIAL_STATE } from '../../data/initialData';
+import { CAMPFIRE_WOOD_COST, canLightCampfire, resolveFirstNight } from '../OpeningSystem';
+import { processGameTimeTick } from '../GameClock';
+import { GameState } from '../../types/game';
+
+function dayOneState(overrides: Partial<GameState>): GameState {
+  return { ...INITIAL_STATE, ...overrides };
+}
+
+describe('acender a primeira fogueira', () => {
+  test('custa 5 madeiras', () => {
+    expect(CAMPFIRE_WOOD_COST).toBe(5);
+    expect(canLightCampfire(5)).toBe(true);
+    expect(canLightCampfire(4)).toBe(false);
+    expect(canLightCampfire(0)).toBe(false);
+  });
+
+  test('o estado inicial começa sem fogueira, sem madeira e sem cabana', () => {
+    expect(INITIAL_STATE.campfireLit).toBe(false);
+    expect(INITIAL_STATE.resources.wood).toBe(0);
+    expect(INITIAL_STATE.resources.stone).toBe(0);
+    expect(INITIAL_STATE.buildings.hut?.count).toBe(0);
+    expect(INITIAL_STATE.resources.food).toBeGreaterThan(0);
+  });
+});
+
+describe('resolução da primeira noite', () => {
+  test('antes das 21:30 nada acontece', () => {
+    expect(resolveFirstNight({ turn: 1, gameHour: 20, campfireLit: true })).toBe(null);
+    expect(resolveFirstNight({ turn: 1, gameHour: 20, campfireLit: false })).toBe(null);
+  });
+
+  test('às 21:30 do dia 1 com fogo, dispara o evento dos olhos', () => {
+    expect(resolveFirstNight({ turn: 1, gameHour: 21.5, campfireLit: true })).toBe('eyes-event');
+  });
+
+  test('às 21:30 do dia 1 sem fogo, é derrota pelas trevas', () => {
+    expect(resolveFirstNight({ turn: 1, gameHour: 21.5, campfireLit: false })).toBe(
+      'darkness-gameover'
+    );
+  });
+
+  test('depois de resolvida, não dispara de novo', () => {
+    expect(
+      resolveFirstNight({ turn: 1, gameHour: 22, campfireLit: true, firstNightResolved: true })
+    ).toBe(null);
+  });
+
+  test('no dia 2 já não vale', () => {
+    expect(resolveFirstNight({ turn: 2, gameHour: 22, campfireLit: false })).toBe(null);
+  });
+});
+
+describe('evento Olhos na Escuridão', () => {
+  test('tem duas opções com efeitos válidos', () => {
+    expect(FIRST_NIGHT_EVENT.id).toBe('first_night_eyes');
+    expect(FIRST_NIGHT_EVENT.imageTheme).toBe('darkness');
+    expect(FIRST_NIGHT_EVENT.options).toHaveLength(2);
+    const state = dayOneState({});
+    const morale = FIRST_NIGHT_EVENT.options[0].action(state);
+    expect(morale.villagers?.[0].morale).toBeGreaterThan(state.villagers[0].morale);
+    const knowledge = FIRST_NIGHT_EVENT.options[1].action(state);
+    expect(knowledge.resources?.knowledge).toBe(state.resources.knowledge + 10);
+  });
+});
+
+describe('tick do relógio na noite 1', () => {
+  const noopDayAdvance = (prev: GameState): GameState => prev;
+
+  test('sem fogueira às 21:30, o jogo termina em derrota pelas trevas', () => {
+    const next = processGameTimeTick(
+      dayOneState({ gameHour: 21.499, campfireLit: false }),
+      noopDayAdvance
+    );
+    expect(next.isGameOver).toBe(true);
+    expect(next.gameOverReason).toBe('darkness');
+    expect(next.firstNightResolved).toBe(true);
+  });
+
+  test('com fogueira às 21:30, abre o evento e o jogo continua', () => {
+    const next = processGameTimeTick(
+      dayOneState({ gameHour: 21.499, campfireLit: true }),
+      noopDayAdvance
+    );
+    expect(next.isGameOver).toBe(false);
+    expect(next.activeEvent?.id).toBe('first_night_eyes');
+    expect(next.firstNightResolved).toBe(true);
+  });
+
+  test('save antigo sem o campo campfireLit conta como fogueira acesa', () => {
+    const next = processGameTimeTick(
+      dayOneState({ gameHour: 21.499, campfireLit: undefined as unknown as boolean }),
+      noopDayAdvance
+    );
+    expect(next.isGameOver).toBe(false);
+    expect(next.activeEvent?.id).toBe('first_night_eyes');
+  });
+});

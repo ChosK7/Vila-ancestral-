@@ -103,7 +103,7 @@ export interface GameEvent {
   id: string;
   title: string;
   description: string;
-  imageTheme: 'harvest' | 'wanderers' | 'scout' | 'rain' | 'locust' | 'trader';
+  imageTheme: 'harvest' | 'wanderers' | 'scout' | 'rain' | 'locust' | 'trader' | 'darkness';
   options: {
     text: string;
     effectText: string;
@@ -176,4 +176,13 @@ export interface GameState {
   completedObjectives: string[];
   /** A introdução da história já foi apresentada ao jogador. */
   introSeen: boolean;
+  /**
+   * Abertura (Fase 4): a primeira fogueira não começa pronta. O jogador
+   * precisa recolher madeira e acendê-la antes da primeira noite.
+   */
+  campfireLit: boolean;
+  /** A primeira noite já foi resolvida (evento dos olhos ou derrota). */
+  firstNightResolved?: boolean;
+  /** Como a vila acabou: fome (padrão) ou as trevas da primeira noite. */
+  gameOverReason?: 'starvation' | 'darkness';
 }
