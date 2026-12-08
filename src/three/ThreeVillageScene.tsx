@@ -27,7 +27,6 @@ import {
 } from './environmentMeshes';
 import {
   Compass,
-  Eye,
   Maximize2,
   RotateCcw,
   User,
@@ -369,9 +368,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   // Touch state
   const touchStartDistRef = useRef<number | null>(null);
-
-  // Follow camera mode
-  const [followVillager, setFollowVillager] = useState(false);
 
   // Resource nodes positions dynamically linked to facility positions
   const RESOURCE_NODES = useMemo(() => ({
@@ -838,15 +834,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
       // Update 3D Villagers movement and animations
       updateVillagersAnimation(delta, time);
-
-      // Camera Follow logic if enabled
-      if (followVillager && selectedVillagerId && cameraRef.current) {
-        const agent = agentsRef.current.get(selectedVillagerId);
-        if (agent) {
-          camTargetRef.current.lerp(agent.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), 0.08);
-          updateCameraPosition();
-        }
-      }
 
       renderer.render(scene, camera);
     };
@@ -1901,22 +1888,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               <span className="text-sm">📷</span>
               <span className="hidden sm:inline">Câmera</span>
               <ChevronDown size={12} />
-            </button>
-
-            <div className="h-4 w-px bg-stone-300 mx-1"></div>
-
-            <button
-              onClick={() => setFollowVillager(!followVillager)}
-              disabled={!selectedVillagerId}
-              className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1 transition-colors ${
-                followVillager
-                  ? 'bg-[#E5B84B] text-[#2C241E] shadow-xs'
-                  : 'text-stone-700 hover:bg-[#EFE4CE] disabled:opacity-40'
-              }`}
-              title="Seguir com a câmera"
-            >
-              <Eye size={13} />
-              <span>Seguir</span>
             </button>
           </div>
 
