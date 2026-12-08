@@ -18,6 +18,7 @@ import {
   Wheat,
 } from 'lucide-react';
 import { audio } from '../utils/audio';
+import { CAMPFIRE_WOOD_COST } from '../game/OpeningSystem';
 
 interface TaskAssignmentBarProps {
   gameState: GameState;
@@ -528,19 +529,19 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                         🔥 Acenda a Primeira Fogueira
                       </h4>
                       <p className="text-[11px] text-stone-600 mt-0.5">
-                        Recolha 5 madeiras — toque numa pilha de madeira ou num
-                        arbusto — e acenda o fogo antes das 21:30. Sem ele, as
-                        trevas da primeira noite os tragam.
+                        Recolha {CAMPFIRE_WOOD_COST} madeiras — toque numa pilha
+                        de madeira ou num arbusto — e acenda o fogo antes das
+                        21:30. Sem ele, as trevas da primeira noite os tragam.
                       </p>
                     </div>
                     <span className="text-[10px] font-mono font-bold text-stone-500">
-                      {Math.min(5, Math.floor(resources.wood))}/5
+                      {Math.min(CAMPFIRE_WOOD_COST, Math.floor(resources.wood))}/{CAMPFIRE_WOOD_COST}
                     </span>
                   </div>
                   <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
                     <div
                       className="h-full bg-amber-500 transition-all duration-300"
-                      style={{ width: `${Math.min(100, (resources.wood / 5) * 100)}%` }}
+                      style={{ width: `${Math.min(100, (resources.wood / CAMPFIRE_WOOD_COST) * 100)}%` }}
                     ></div>
                   </div>
                   <button
@@ -548,10 +549,10 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                       audio.playWood();
                       onLightCampfire?.();
                     }}
-                    disabled={resources.wood < 5}
+                    disabled={resources.wood < CAMPFIRE_WOOD_COST}
                     className="mt-0.5 px-3 py-1.5 rounded-lg bg-amber-500 text-[#2B1A12] font-display font-black text-xs hover:bg-amber-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    Acender Fogueira (5 madeiras)
+                    Acender Fogueira ({CAMPFIRE_WOOD_COST} madeiras)
                   </button>
                 </div>
               )}

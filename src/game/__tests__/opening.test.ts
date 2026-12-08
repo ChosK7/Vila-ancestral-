@@ -10,10 +10,10 @@ function dayOneState(overrides: Partial<GameState>): GameState {
 }
 
 describe('acender a primeira fogueira', () => {
-  test('custa 5 madeiras', () => {
-    expect(CAMPFIRE_WOOD_COST).toBe(5);
-    expect(canLightCampfire(5)).toBe(true);
-    expect(canLightCampfire(4)).toBe(false);
+  test('custa 8 madeiras', () => {
+    expect(CAMPFIRE_WOOD_COST).toBe(8);
+    expect(canLightCampfire(8)).toBe(true);
+    expect(canLightCampfire(7)).toBe(false);
     expect(canLightCampfire(0)).toBe(false);
   });
 

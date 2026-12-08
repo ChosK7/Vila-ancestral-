@@ -1,0 +1,47 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  getNightEyeCount,
+  getCollectYield,
+  NIGHT_EYE_MAX,
+} from '../ThreeVillageScene';
+
+describe('olhos na escuridão', () => {
+  test('de dia não há olhos', () => {
+    expect(getNightEyeCount(6)).toBe(0);
+    expect(getNightEyeCount(12)).toBe(0);
+    expect(getNightEyeCount(18.99)).toBe(0);
+  });
+
+  test('a partir das 19:00, um par novo a cada 30 minutos de jogo', () => {
+    expect(getNightEyeCount(19)).toBe(1);
+    expect(getNightEyeCount(19.5)).toBe(2);
+    expect(getNightEyeCount(20)).toBe(3);
+    expect(getNightEyeCount(20.5)).toBe(4);
+    expect(getNightEyeCount(21)).toBe(5);
+    expect(getNightEyeCount(21.5)).toBe(6);
+    expect(getNightEyeCount(22)).toBe(7);
+    expect(getNightEyeCount(22.5)).toBe(8);
+  });
+
+  test('no auge da noite, o máximo de pares', () => {
+    expect(getNightEyeCount(23)).toBe(NIGHT_EYE_MAX);
+    expect(getNightEyeCount(2)).toBe(NIGHT_EYE_MAX);
+    expect(getNightEyeCount(5.99)).toBe(NIGHT_EYE_MAX);
+  });
+
+  test('ao amanhecer, os olhos somem', () => {
+    expect(getNightEyeCount(6)).toBe(0);
+  });
+});
+
+describe('rendimento da coleta', () => {
+  test('a designada rende o total (pilha +2, arbusto +1)', () => {
+    expect(getCollectYield('woodPile', false)).toBe(2);
+    expect(getCollectYield('shrub', false)).toBe(1);
+  });
+
+  test('a autônoma rende sempre +1, menos que a designada', () => {
+    expect(getCollectYield('woodPile', true)).toBe(1);
+    expect(getCollectYield('shrub', true)).toBe(1);
+  });
+});

@@ -163,6 +163,99 @@ export const WOOD_PILE_POSITIONS: { x: number; z: number }[] = [
 export const WOOD_PILE_AMOUNT = 2;
 export const SHRUB_CLEAR_AMOUNT = 1;
 
+/**
+ * Olhos na escuridão (Fase 4): a partir das 19:00, quando escurece de
+ * fato, pares de olhos vermelhos aparecem na mata ao redor da vila e
+ * vão se intensificando — um par novo a cada 30 minutos de jogo — até
+ * 8 pares no auge da noite. De dia, somem. É o breu observando.
+ */
+export const NIGHT_EYE_MAX = 8;
+export function getNightEyeCount(gameHour: number): number {
+  const h = ((gameHour % 24) + 24) % 24;
+  if (h >= 6 && h < 19) return 0;
+  if (h >= 19) return Math.min(NIGHT_EYE_MAX, 1 + Math.floor((h - 19) * 2));
+  return NIGHT_EYE_MAX; // 00:00–06:00, auge da noite
+}
+
+/** Posições fixas dos pares de olhos, na borda da mata ao redor da vila. */
+export const NIGHT_EYE_POSITIONS: { x: number; z: number }[] = [
+  { x: 11.5, z: -6.5 },
+  { x: -11, z: -7 },
+  { x: -12, z: 3 },
+  { x: 10, z: 8 },
+  { x: -7, z: 11 },
+  { x: 4, z: -12.5 },
+  { x: 12.5, z: 0.5 },
+  { x: -3, z: -12.8 },
+];
+
+/**
+ * Coleta (Fase 4): a designada pelo jogador rende o total (pilha +2,
+ * arbusto +1); a autônoma — o aldeão ocioso que vai sozinho — rende
+ * sempre +1 e demora o dobro. Designar vale a pena.
+ */
+export const getCollectYield = (
+  kind: 'woodPile' | 'shrub',
+  autonomous: boolean
+): number => {
+  if (autonomous) return 1;
+  return kind === 'woodPile' ? WOOD_PILE_AMOUNT : SHRUB_CLEAR_AMOUNT;
+};
+
+/** Balão de conversa 💬 (bolha branca com o emoji) para os aldeões conversando. */
+let chatBubbleTexture: THREE.Texture | null = null;
+const getChatBubbleTexture = (): THREE.Texture => {
+  if (chatBubbleTexture) return chatBubbleTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Bolha branca com rabinho
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#33261d';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(14, 10, 100, 76, 18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(44, 84);
+    ctx.lineTo(56, 108);
+    ctx.lineTo(68, 84);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Emoji da conversa
+    ctx.font = '44px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('💬', 64, 50);
+  }
+  chatBubbleTexture = new THREE.CanvasTexture(canvas);
+  return chatBubbleTexture;
+};
+
+/** Textura de brilho vermelho (núcleo quente que some nas bordas) para os olhos da noite. */
+let redGlowTexture: THREE.Texture | null = null;
+const getRedGlowTexture = (): THREE.Texture => {
+  if (redGlowTexture) return redGlowTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(0.35, 'rgba(255,120,120,0.9)');
+    gradient.addColorStop(1, 'rgba(255,0,0,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  redGlowTexture = new THREE.CanvasTexture(canvas);
+  return redGlowTexture;
+};
+
 interface VillagerAgent {
   villager: Villager;
   rig: CharacterRig;
@@ -176,11 +269,21 @@ interface VillagerAgent {
     | 'eating_meal'
     | 'sleeping'
     | 'walking_to_collect'
-    | 'collecting';
+    | 'collecting'
+    | 'walking_to_chat'
+    | 'chatting';
   /** Tarefa de coleta designada pelo jogador (pilha de madeira ou arbusto). */
   collectTask: Collectable | null;
+  /** A coleta atual é autônoma (o aldeão foi sozinho): rende +1 e demora 4 s. */
+  collectAutonomous: boolean;
   /** Tempo andando até a coleta: acima de 30s sem chegar, desiste. */
   collectTimeout: number;
+  /** Id do aldeão com quem está conversando (ou indo conversar). */
+  chatTargetId: string | null;
+  /** Tempo de conversa em andamento. */
+  chatTimer: number;
+  /** Balão 💬 acima da cabeça, visível só durante a conversa. */
+  chatBubble: THREE.Sprite | null;
   workTimer: number;
   speed: number;
   idleAction: IdleActionType;
@@ -429,6 +532,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const stoneGroupRef = useRef<THREE.Group | null>(null);
   const clayGroupRef = useRef<THREE.Group | null>(null);
   const wheatGroupRef = useRef<THREE.Group | null>(null);
+  const nightEyesRef = useRef<{ group: THREE.Group; material: THREE.SpriteMaterial }[]>([]);
+  const lastChatRef = useRef(-1000);
   // Postos de trabalho construídos: só existem quando o ofício desbloqueia.
   const builderGroupRef = useRef<THREE.Group | null>(null);
   const elderGroupRef = useRef<THREE.Group | null>(null);
@@ -477,6 +582,13 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   useEffect(() => {
     onVillagerGathersRef.current = onVillagerGathers;
   }, [onVillagerGathers]);
+
+  // O loop de animação roda com deps vazias, então lê o gameState por
+  // aqui — senão a hora (e o sol/lua) ficaria congelada na primeira.
+  const gameStateRef = useRef(gameState);
+  useEffect(() => {
+    gameStateRef.current = gameState;
+  }, [gameState]);
 
   // Touch state
   const touchStartDistRef = useRef<number | null>(null);
@@ -818,6 +930,35 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     guardPost2Ref.current = guardPost2;
     scene.add(guardPost2);
 
+    // Olhos na escuridão (Fase 4): pares de olhos vermelhos na mata.
+    // Começam invisíveis; o loop de animação mostra um par novo a cada
+    // 30 minutos de jogo a partir das 19:00.
+    const eyeTexture = getRedGlowTexture();
+    nightEyesRef.current = NIGHT_EYE_POSITIONS.map((p, i) => {
+      const pair = new THREE.Group();
+      const y = getTerrainHeight(p.x, p.z) + 1.3;
+      pair.position.set(p.x, y, p.z);
+      pair.visible = false;
+      const material = new THREE.SpriteMaterial({
+        map: eyeTexture,
+        color: 0xef4444,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      });
+      const leftEye = new THREE.Sprite(material);
+      leftEye.scale.set(0.55, 0.55, 1);
+      leftEye.position.set(-0.28, 0, 0);
+      const rightEye = new THREE.Sprite(material);
+      rightEye.scale.set(0.55, 0.55, 1);
+      rightEye.position.set(0.28, 0, 0);
+      pair.add(leftEye);
+      pair.add(rightEye);
+      pair.name = `night-eyes-${i}`;
+      scene.add(pair);
+      return { group: pair, material };
+    });
+
     // Buildings container group
     const buildingsGroup = new THREE.Group();
     buildingsGroupRef.current = buildingsGroup;
@@ -896,7 +1037,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           );
 
           // Calculate continuous sun/moon position in the sky based on gameHour
-          const h = ((gameState.gameHour ?? 6.0) % 24 + 24) % 24;
+          const h = ((gameStateRef.current.gameHour ?? 6.0) % 24 + 24) % 24;
           let celestialPos = targetPreset.sunPos;
           if (h >= 5.5 && h < 19.5) {
             // Daytime sun arc: rises in east, reaches peak at noon (12:00), sets in west
@@ -945,7 +1086,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             0.04
           );
           moonMeshRef.current.visible = moonMat.opacity > 0.01;
-          const h = ((gameState.gameHour ?? 6.0) % 24 + 24) % 24;
+          const h = ((gameStateRef.current.gameHour ?? 6.0) % 24 + 24) % 24;
           const nightH = h >= 19.5 ? h - 19.5 : h + 4.5;
           const moonProgress = nightH / 10.0;
           const moonAngle = moonProgress * Math.PI;
@@ -970,6 +1111,19 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           }
         }
       }
+
+      // Olhos na escuridão (Fase 4): um par novo a cada 30 minutos de
+      // jogo a partir das 19:00. Cada par pulsa devagar, fora de fase
+      // com os outros, como se respirasse na mata.
+      const eyeCount = getNightEyeCount(gameStateRef.current.gameHour ?? 6.0);
+      nightEyesRef.current.forEach((pair, i) => {
+        const visible = i < eyeCount;
+        pair.group.visible = visible;
+        if (visible) {
+          pair.material.opacity =
+            0.65 + 0.3 * Math.sin(time * 1.4 + i * 1.7);
+        }
+      });
 
       // Update 3D Villagers movement and animations
       updateVillagersAnimation(delta, time);
@@ -1181,6 +1335,19 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         rig.root.position.copy(initialPos);
         scene.add(rig.root);
 
+        // Balão de conversa (escondido até o aldeão conversar).
+        const chatBubble = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: getChatBubbleTexture(),
+            transparent: true,
+            depthWrite: false,
+          })
+        );
+        chatBubble.scale.set(0.9, 0.9, 1);
+        chatBubble.position.set(0, 2.25, 0);
+        chatBubble.visible = false;
+        rig.root.add(chatBubble);
+
         agent = {
           villager,
           rig,
@@ -1188,7 +1355,11 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           target: initialPos.clone(),
           state: 'idle',
           collectTask: null,
+          collectAutonomous: false,
           collectTimeout: 0,
+          chatTargetId: null,
+          chatTimer: 0,
+          chatBubble,
           workTimer: 0,
           speed: 1.8,
           idleAction: (index % 2 === 0 ? 'sway' : 'look_around') as IdleActionType,
@@ -1236,6 +1407,64 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     agent.rig.mealBowl.visible = false;
     agent.rig.toolSlot.visible = true;
     setupToolForJob(agent.rig.toolSlot, agent.villager.job);
+  };
+
+  /**
+   * Inteligência (Fase 4): o aldeão ocioso vai recolher sozinho a pilha
+   * ou o arbusto mais próximo. Rende menos (+1) e demora mais (4 s) —
+   * a coleta designada pelo jogador continua sendo a eficiente. Só
+   * começa depois que a fogueira está acesa: no dia 1, acender o fogo
+   * é a tarefa do jogador, não dos aldeões.
+   */
+  const tryStartAutonomousCollect = (agent: VillagerAgent): boolean => {
+    if (!gameStateRef.current.campfireLit) return false;
+    const collectables = Array.from(collectablesRef.current.values());
+    if (collectables.length === 0) return false;
+    collectables.sort(
+      (a, b) =>
+        Math.hypot(a.x - agent.pos.x, a.z - agent.pos.z) -
+        Math.hypot(b.x - agent.pos.x, b.z - agent.pos.z)
+    );
+    const nearest = collectables[0];
+    if (!nearest) return false;
+    agent.collectTask = nearest;
+    agent.collectAutonomous = true;
+    agent.collectTimeout = 0;
+    startCollectTask(agent);
+    return true;
+  };
+
+  /**
+   * Inteligência (Fase 4): quando os dois aldeões estão ociosos, um vai
+   * até o outro conversar (balão 💬, gestos, ~6-8 s). No máximo uma
+   * conversa a cada 45 s. Se há o que coletar, a conversa é só 25% das
+   * vezes; se não há nada para fazer, é sempre.
+   */
+  const tryStartChat = (agent: VillagerAgent, time: number): boolean => {
+    if (time - lastChatRef.current < 45) return false;
+    const other =
+      Array.from(agentsRef.current.values()).find((a) => a !== agent) ?? null;
+    if (!other) return false;
+    // O outro precisa estar ocioso (ou já conversando); se estiver indo
+    // conversar com este, não começa outra conversa ao mesmo tempo.
+    if (other.state !== 'idle' && other.state !== 'chatting') return false;
+    const hasCollectables = collectablesRef.current.size > 0;
+    if (hasCollectables && Math.random() >= 0.25) return false;
+    lastChatRef.current = time;
+    agent.chatTargetId = other.villager.id;
+    agent.chatTimer = 0;
+    agent.target = other.pos.clone();
+    agent.state = 'walking_to_chat';
+    agent.rig.mealBowl.visible = false;
+    agent.rig.toolSlot.visible = true;
+    return true;
+  };
+
+  const endChat = (agent: VillagerAgent) => {
+    agent.chatTargetId = null;
+    agent.chatTimer = 0;
+    if (agent.chatBubble) agent.chatBubble.visible = false;
+    assignAgentJobBehavior(agent, agent.villager.job, false);
   };
 
   const assignAgentJobBehavior = (
@@ -1429,10 +1658,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           agent.collectTimeout += delta;
           if (agent.collectTimeout > 30) {
             agent.collectTask = null;
+            agent.collectAutonomous = false;
             agent.collectTimeout = 0;
             setMoveToast('Não foi possível alcançar o local.');
             assignAgentJobBehavior(agent, agent.villager.job, false);
           }
+        }
+
+        // Conversa: acompanha o outro aldeão se ele estiver andando.
+        if (agent.state === 'walking_to_chat' && agent.chatTargetId) {
+          const partner = agentsRef.current.get(agent.chatTargetId);
+          if (partner) agent.target.copy(partner.pos);
+          else endChat(agent);
         }
 
         // Colisão: aldeões não atravessam uns aos outros nem instalações
@@ -1593,24 +1830,98 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           // Chegou ao objeto designado -> começa a recolher/limpar.
           agent.state = 'collecting';
           agent.workTimer = 0;
+        } else if (agent.state === 'walking_to_chat') {
+          // Chegou perto do outro aldeão -> começa a conversar.
+          agent.state = 'chatting';
+          agent.chatTimer = 0;
+          if (agent.chatBubble) agent.chatBubble.visible = true;
+        } else if (agent.state === 'chatting') {
+          // Conversa: olha para o outro, gesticula e balança a cabeça.
+          // Termina em 6-8 s, ou se o outro for embora (refeição,
+          // trabalho, sono).
+          const partner = agent.chatTargetId
+            ? agentsRef.current.get(agent.chatTargetId)
+            : null;
+          if (
+            !partner ||
+            (partner.state !== 'idle' &&
+              partner.state !== 'chatting' &&
+              partner.state !== 'walking_to_chat')
+          ) {
+            endChat(agent);
+            return;
+          }
+          const dx = partner.pos.x - pos.x;
+          const dz = partner.pos.z - pos.z;
+          const targetRotation = Math.atan2(dx, dz);
+          rig.root.rotation.y = THREE.MathUtils.lerp(
+            rig.root.rotation.y,
+            targetRotation,
+            0.12
+          );
+          agent.idleSitTransition = THREE.MathUtils.lerp(
+            agent.idleSitTransition,
+            0,
+            0.2
+          );
+          rig.root.position.y = THREE.MathUtils.lerp(rig.root.position.y, 0, 0.2);
+          // Gesto de falar: braço direito levanta e abaixa, cabeça acena.
+          rig.rightArm.rotation.x = THREE.MathUtils.lerp(
+            rig.rightArm.rotation.x,
+            0.5 + Math.sin(time * 3 + agent.idleSeed) * 0.45,
+            0.15
+          );
+          rig.rightArm.rotation.z = THREE.MathUtils.lerp(
+            rig.rightArm.rotation.z,
+            0.25,
+            0.1
+          );
+          rig.leftArm.rotation.x = THREE.MathUtils.lerp(
+            rig.leftArm.rotation.x,
+            0.1,
+            0.1
+          );
+          rig.head.rotation.x = THREE.MathUtils.lerp(
+            rig.head.rotation.x,
+            Math.sin(time * 2 + agent.idleSeed) * 0.08,
+            0.1
+          );
+          rig.head.rotation.y = THREE.MathUtils.lerp(rig.head.rotation.y, 0, 0.1);
+          rig.body.rotation.x = THREE.MathUtils.lerp(rig.body.rotation.x, 0, 0.1);
+          agent.chatTimer += delta;
+          const chatDuration = 6 + (agent.idleSeed % 2);
+          if (agent.chatTimer >= chatDuration) {
+            endChat(agent);
+            return;
+          }
         } else if (agent.state === 'collecting') {
           // Recolhendo: gestos de catar galhos / arrancar o arbusto.
+          // A coleta designada leva 2 s; a autônoma, 4 s (o aldeão vai
+          // no ritmo dele) e rende menos — designar vale a pena.
           agent.workTimer += delta;
           rig.rightArm.rotation.x = Math.sin(time * 5) * 1.1;
           rig.leftArm.rotation.x = Math.sin(time * 5) * 0.9;
-          if (agent.workTimer >= 2.0) {
+          const collectDuration = agent.collectAutonomous ? 4.0 : 2.0;
+          if (agent.workTimer >= collectDuration) {
             const task = agent.collectTask;
+            const wasAutonomous = agent.collectAutonomous;
             agent.collectTask = null;
+            agent.collectAutonomous = false;
             agent.workTimer = 0;
             if (task) {
-              onVillagerGathersRef.current?.(task.resource, task.amount);
+              const yieldAmount = getCollectYield(task.kind, wasAutonomous);
+              onVillagerGathersRef.current?.(task.resource, yieldAmount);
               removeCollectable(task.id);
               audio.playWood();
-              setMoveToast(
-                task.kind === 'woodPile'
-                  ? `🪵 +${task.amount} madeiras recolhidas!`
-                  : `🌿 Arbusto limpo: +${task.amount} madeira!`
-              );
+              // A autônoma não avisa (o contador de madeira sobe
+              // sozinho); a designada mostra o ganho para o jogador.
+              if (!wasAutonomous) {
+                setMoveToast(
+                  task.kind === 'woodPile'
+                    ? `🪵 +${yieldAmount} madeiras recolhidas!`
+                    : `🌿 Arbusto limpo: +${yieldAmount} madeira!`
+                );
+              }
             }
             assignAgentJobBehavior(agent, agent.villager.job, false);
             // Fila de coleta: o próximo objeto vai para o primeiro
@@ -1686,6 +1997,16 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           // Transition to next idle activity
           if (agent.idleTimer >= agent.idleDuration) {
             agent.idleTimer = 0;
+
+            // Inteligência (Fase 4): o aldeão ocioso não fica só
+            // sentado — conversa com o outro ou vai recolher sozinho
+            // o que falta na vila. Se começar um dos dois, o ciclo
+            // ocioso termina aqui (o estado muda e o próximo frame já
+            // executa a nova tarefa).
+            if (tryStartChat(agent, time) || tryStartAutonomousCollect(agent)) {
+              return;
+            }
+
             agent.idleDuration = 4.5 + Math.random() * 4.0;
 
             const distToFire = pos.distanceTo(RESOURCE_NODES.campfire);
@@ -1998,6 +2319,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       return;
     }
     best.collectTask = collectable;
+    best.collectAutonomous = false;
     best.collectTimeout = 0;
     assignAgentJobBehavior(best, best.villager.job, false);
     const label = collectable.kind === 'woodPile' ? 'recolher a madeira' : 'limpar o arbusto';

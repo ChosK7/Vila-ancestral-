@@ -13,7 +13,11 @@
 import { getCelestialTimeInfo } from '../utils/timeCycle';
 
 /** Madeira necessária para acender a primeira fogueira. */
-export const CAMPFIRE_WOOD_COST = 5;
+// Equilíbrio (Fase 4): 8 madeiras — 5 era pouco e a fogueira saía
+// fácil demais. Com 8, o jogador precisa de 4 pilhas (ou pilhas +
+// arbustos), um esforço real na tarde do dia 1, mas ainda factível
+// antes das 21:30. Limitado, não escasso: há 6 pilhas no mapa.
+export const CAMPFIRE_WOOD_COST = 8;
 
 /** A primeira noite acontece no turno (dia) 1. */
 export const FIRST_NIGHT_TURN = 1;
