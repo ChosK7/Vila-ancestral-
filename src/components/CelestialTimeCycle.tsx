@@ -1,19 +1,15 @@
 import React from 'react';
 import { GameState } from '../types/game';
 import { getCelestialTimeInfo } from '../utils/timeCycle';
-import { Play, Pause } from 'lucide-react';
-import { audio } from '../utils/audio';
 
 interface CelestialTimeCycleProps {
   gameState: GameState;
-  onTogglePause?: () => void;
 }
 
 export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
   gameState,
-  onTogglePause,
 }) => {
-  const { gameHour = 6.0, isTimePaused = false, turn, seasonIndex } = gameState;
+  const { gameHour = 6.0, turn, seasonIndex } = gameState;
   const timeInfo = getCelestialTimeInfo(gameHour);
 
   const seasonNames = ['Primavera', 'Verão', 'Outono', 'Inverno'];
@@ -111,24 +107,6 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
           </span>
         </div>
 
-        {/* Play/Pause subtle control (optional convenience, no skip button) */}
-        {onTogglePause && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              audio.playWood();
-              onTogglePause();
-            }}
-            className={`p-1 rounded-md transition-colors cursor-pointer ${
-              timeInfo.isDay
-                ? 'hover:bg-amber-200/50 text-stone-700'
-                : 'hover:bg-slate-700/60 text-slate-200'
-            }`}
-            title={isTimePaused ? 'Continuar tempo' : 'Pausar tempo'}
-          >
-            {isTimePaused ? <Play size={11} className="fill-current" /> : <Pause size={11} />}
-          </button>
-        )}
       </div>
 
       {/* Season & Year Badge */}

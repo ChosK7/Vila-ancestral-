@@ -43,15 +43,18 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
     ? Math.round(villagers.reduce((acc, v) => acc + v.morale, 0) / villagers.length)
     : 80;
 
+  // O painel expandido se ancora no cabeçalho (fixed, largura da tela) e
+  // não no botão: antes ele se centralizava no botão e ficava cortado
+  // na direita do celular.
   return (
-    <div className="relative">
+    <div>
       {/* Compact Trigger Button (Shown in the top header) */}
       <button
         onClick={() => {
           audio.playWood();
           onToggleExpand();
         }}
-        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-xs cursor-pointer ${
+        className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-xs cursor-pointer ${
           isExpanded
             ? 'bg-[#33261D] text-[#FFFBF5]'
             : 'bg-[#FFFDF9]/95 text-stone-900 hover:bg-[#F5EAD9]'
@@ -78,8 +81,11 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           <strong className="font-mono">{villagers.length}/{housingCap}</strong>
         </span>
 
-        <span className="ml-1 text-[11px] font-hand font-extrabold text-[#78350F] flex items-center gap-0.5 bg-[#FAF3E7] px-1.5 py-0.5 rounded-md border border-stone-300">
+        <span className="ml-1 text-[11px] font-hand font-extrabold text-[#78350F] hidden sm:flex items-center gap-0.5 bg-[#FAF3E7] px-1.5 py-0.5 rounded-md border border-stone-300">
           <span>Recursos</span>
+          {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </span>
+        <span className="sm:hidden text-[#78350F]">
           {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </span>
       </button>

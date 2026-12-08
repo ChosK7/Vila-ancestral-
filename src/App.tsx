@@ -15,7 +15,7 @@ import { IntroModal } from './components/IntroModal';
 import { StoryModal } from './components/StoryModal';
 import { addJournalEntry } from './game/StorySystem';
 import { audio } from './utils/audio';
-import { useGameClock, toggleTimePause } from './game/GameClock';
+import { useGameClock } from './game/GameClock';
 import {
   calculateProductionRates,
   depositGatheredResource,
@@ -43,6 +43,7 @@ import {
   Edit2,
   Hammer,
   HelpCircle,
+  Menu,
   Play,
   RotateCcw,
   Volume2,
@@ -76,6 +77,7 @@ export default function App() {
   const [isTechTreeOpen, setIsTechTreeOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isStoryOpen, setIsStoryOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
 
   // Player name editing state
@@ -114,11 +116,6 @@ export default function App() {
 
   // AUTOMATIC TIME CYCLE (gerenciado pelo módulo GameClock)
   useGameClock(setGameState, executeAutoDayAdvance);
-
-  // Pause / Resume automatic time
-  const handleTogglePause = () => {
-    setGameState(toggleTimePause);
-  };
 
   // Add 1 villager to a task
   const handleAddTaskVillager = (job: JobType) => {
@@ -414,17 +411,25 @@ export default function App() {
     }));
   };
 
-  // Save edited player name
+  // Voltar ao menu principal (⋯) a partir de um painel lateral: fecha o
+  // painel aberto e reabre o menu, sem precisar fechar tudo e reabrir.
+  const handleBackToMenu = () => {
+    setIsTechTreeOpen(false);
+    setIsHelpOpen(false);
+    setIsStoryOpen(false);
+    setIsBuildingDrawerOpen(false);
+    setIsResourceExpanded(false);
+    setIsMobileMenuOpen(true);
+  };
+
+  // Save edited player name — só pode ser alterado uma vez por save.
   const savePlayerName = () => {
     const trimmed = tempPlayerName.trim();
     if (trimmed) {
-      setGameState((prev) => ({ ...prev, playerName: trimmed }));
+      setGameState((prev) => ({ ...prev, playerName: trimmed, playerNameLocked: true }));
     }
     setIsEditingName(false);
   };
-
-  const idleCount = gameState.villagers.filter((v) => v.job === 'idle').length;
-  const assignedCount = gameState.villagers.length - idleCount;
 
   return (
     <div className="h-screen w-screen overflow-hidden relative bg-[#DCE7EB] font-sans selection:bg-[#DEB887] select-none">
@@ -466,6 +471,22 @@ export default function App() {
                 ✓
               </button>
             </form>
+          ) : gameState.playerNameLocked ? (
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
+              title="O nome da vila só pode ser alterado uma vez"
+            >
+              <span className="text-sm">👑</span>
+              <div className="text-left">
+                <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block leading-none">
+                  Jogador
+                </span>
+                <span className="font-display font-black text-xs sm:text-sm text-[#2C241E] leading-tight flex items-center gap-1">
+                  {gameState.playerName || 'Líder Tribal'}
+                  <span className="text-[10px]" title="Nome travado">🔒</span>
+                </span>
+              </div>
+            </div>
           ) : (
             <button
               onClick={() => {
@@ -473,7 +494,7 @@ export default function App() {
                 setIsEditingName(true);
               }}
               className="group flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] hover:bg-[#EFE4CE] transition-all cursor-pointer shadow-2xs"
-              title="Clique para editar o Nome do Jogador"
+              title="Clique para editar o Nome do Jogador (só pode ser alterado uma vez)"
             >
               <span className="text-sm">👑</span>
               <div className="text-left">
@@ -509,40 +530,17 @@ export default function App() {
           />
         </div>
 
-        {/* Right: Action Buttons & Navigation */}
+        {/* Right: Action Buttons & Navigation.
+            O botão de Tarefas não fica aqui: a única entrada é o botão
+            flutuante "Designar Tarefas" na parte inferior da tela. */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Tasks Drawer Toggle Button */}
-          <button
-            onClick={() => {
-              audio.playWood();
-              setIsTaskBarExpanded(!isTaskBarExpanded);
-            }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
-              isTaskBarExpanded
-                ? 'bg-[#33261D] text-white border-[#33261D]'
-                : 'bg-[#FFFDF9] text-stone-900 border-[#33261D] hover:bg-[#EBDDC8]'
-            }`}
-            title="Designar tarefas dos aldeões (+/-)"
-          >
-            <span className="text-sm">📋</span>
-            <span className="hidden sm:inline">Tarefas</span>
-            <span className="bg-[#E5B84B] text-[#2C241E] px-1 rounded text-[10px] font-mono font-bold">
-              {assignedCount}/{gameState.villagers.length}
-            </span>
-            {idleCount > 0 && (
-              <span className="bg-amber-100 text-amber-900 border border-amber-300 px-1 rounded text-[9px] font-bold animate-pulse">
-                💤 {idleCount}
-              </span>
-            )}
-          </button>
-
           {/* Buildings Menu Toggle */}
           <button
             onClick={() => {
               audio.playWood();
               setIsBuildingDrawerOpen(!isBuildingDrawerOpen);
             }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs hidden sm:flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
               isBuildingDrawerOpen
                 ? 'bg-[#33261D] text-white border-[#33261D]'
                 : 'bg-[#FFFDF9] text-stone-900 border-[#33261D] hover:bg-[#EBDDC8]'
@@ -559,7 +557,7 @@ export default function App() {
               audio.playWood();
               setIsTechTreeOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden sm:flex items-center gap-1.5 shadow-xs cursor-pointer"
             title="Pesquisas tecnológicas"
           >
             <BookOpen size={14} />
@@ -572,47 +570,121 @@ export default function App() {
               audio.playWood();
               setIsStoryOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden sm:flex items-center gap-1.5 shadow-xs cursor-pointer"
             title="História, objetivos e crônica da vila"
           >
             <span className="text-sm">📖</span>
             <span className="hidden sm:inline">História</span>
           </button>
 
-          {/* Automatic Celestial Time Cycle (Sun icon in day, Moon icon in night, automatically advancing) */}
-          <CelestialTimeCycle
-            gameState={gameState}
-            onTogglePause={handleTogglePause}
-          />
+          {/* Relógio no topo só no desktop: no celular ele vira um indicador
+              flutuante sobre a cena, para o cabeçalho caber na tela */}
+          <div className="hidden md:block">
+            <CelestialTimeCycle
+              gameState={gameState}
+              />
+          </div>
 
-          {/* Sound Toggle */}
-          <button
-            onClick={handleToggleSound}
-            className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#EFE4CE] transition-colors"
-            title={gameState.soundEnabled ? 'Silenciar som' : 'Ativar som'}
-          >
-            {gameState.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-          </button>
+          {/* Sound / Help / Reset — só no desktop, no celular vão para o menu ⋯ */}
+          <div className="hidden md:flex items-center gap-1.5">
+            <button
+              onClick={handleToggleSound}
+              className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#EFE4CE] transition-colors"
+              title={gameState.soundEnabled ? 'Silenciar som' : 'Ativar som'}
+            >
+              {gameState.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
 
-          {/* Help */}
-          <button
-            onClick={() => setIsHelpOpen(true)}
-            className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#EFE4CE] transition-colors"
-            title="Ajuda e Manual"
-          >
-            <HelpCircle size={14} />
-          </button>
+            <button
+              onClick={() => setIsHelpOpen(true)}
+              className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#EFE4CE] transition-colors"
+              title="Ajuda e Manual"
+            >
+              <HelpCircle size={14} />
+            </button>
 
-          {/* Reset */}
-          <button
-            onClick={handleResetGame}
-            className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-red-50 hover:text-red-700 transition-colors"
-            title="Reiniciar Jogo"
-          >
-            <RotateCcw size={14} />
-          </button>
+            <button
+              onClick={handleResetGame}
+              className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-red-50 hover:text-red-700 transition-colors"
+              title="Reiniciar Jogo"
+            >
+              <RotateCcw size={14} />
+            </button>
+          </div>
+
+          {/* Menu ⋯ do celular: Construir, Pesquisas, História, Som, Ajuda, Reiniciar */}
+          <div className="relative md:hidden">
+            <button
+              onClick={() => {
+                audio.playWood();
+                setIsMobileMenuOpen(!isMobileMenuOpen);
+              }}
+              className={`p-1.5 rounded-lg border-2 border-[#33261D] transition-colors cursor-pointer ${
+                isMobileMenuOpen ? 'bg-[#33261D] text-white' : 'bg-[#FFFBF5] text-stone-700'
+              }`}
+              title="Menu"
+              aria-label="Menu"
+            >
+              <Menu size={14} />
+            </button>
+
+            {isMobileMenuOpen && (
+              <>
+                <button
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  aria-label="Fechar menu"
+                />
+                <div className="absolute right-0 top-full mt-2 z-50 w-52 bg-[#FDFBF7] border-2 border-[#33261D] rounded-xl shadow-2xl p-1 flex flex-col">
+                  <button
+                    onClick={() => { audio.playWood(); setIsBuildingDrawerOpen(!isBuildingDrawerOpen); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    🔨 Construir
+                  </button>
+                  <button
+                    onClick={() => { audio.playWood(); setIsTechTreeOpen(true); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    📚 Pesquisas
+                  </button>
+                  <button
+                    onClick={() => { audio.playWood(); setIsStoryOpen(true); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    📖 História
+                  </button>
+                  <button
+                    onClick={() => { handleToggleSound(); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    {gameState.soundEnabled ? '🔊 Silenciar som' : '🔇 Ativar som'}
+                  </button>
+                  <button
+                    onClick={() => { audio.playWood(); setIsHelpOpen(true); setIsMobileMenuOpen(false); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left cursor-pointer"
+                  >
+                    ❓ Ajuda
+                  </button>
+                  <button
+                    onClick={() => { setIsMobileMenuOpen(false); handleResetGame(); }}
+                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-red-50 text-red-700 text-left cursor-pointer"
+                  >
+                    ↺ Reiniciar jogo
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
+
+      {/* Relógio flutuante no celular (fora do topo) */}
+      <div className="fixed top-16 left-3 z-20 md:hidden pointer-events-auto">
+        <CelestialTimeCycle
+          gameState={gameState}
+        />
+      </div>
 
       {/* 3. BOTTOM FLOATING DOCK: Expandable Task Assignment Bar */}
       <div className="fixed bottom-3 left-3 right-3 sm:left-6 sm:right-6 z-20 pointer-events-none">
@@ -631,22 +703,17 @@ export default function App() {
         />
       </div>
 
-      {/* 4. FLOATING BUILDINGS MODAL / DRAWER */}
+      {/* 4. BUILDINGS SIDE DRAWER (lateral direita, com voltar ao menu) */}
       {isBuildingDrawerOpen && (
-        <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in">
-          <div className="bg-[#FFFDF9] border-3 border-[#33261D] rounded-2xl p-4 sm:p-5 max-w-4xl w-full max-h-[85vh] overflow-y-auto shadow-2xl relative">
-            <div className="flex items-center justify-between pb-3 mb-3 border-b-2 border-stone-200">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">🔨</span>
-                <div>
-                  <h3 className="font-display font-black text-base text-stone-900">
-                    Obras & Infraestrutura da Vila
-                  </h3>
-                  <p className="text-xs font-hand font-bold text-stone-600">
-                    Construa habitações para acolher mais pessoas, celeiros e fortificações
-                  </p>
-                </div>
-              </div>
+        <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs flex justify-end animate-in fade-in">
+          <div className="w-[94vw] max-w-md h-full bg-[#FFFDF9] border-l-4 border-[#33261D] shadow-2xl overflow-y-auto relative animate-in slide-in-from-right">
+            <div className="sticky top-0 z-10 bg-[#FFFDF9] border-b-2 border-stone-200 px-4 py-2.5 flex items-center justify-between">
+              <button
+                onClick={handleBackToMenu}
+                className="flex items-center gap-0.5 px-2 py-1 rounded-lg border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-[#EFE4CE] text-xs font-bold text-stone-800 transition-colors cursor-pointer"
+              >
+                ← Menu
+              </button>
               <button
                 onClick={() => setIsBuildingDrawerOpen(false)}
                 className="text-stone-500 hover:text-stone-900 px-2.5 py-1 rounded-lg hover:bg-stone-100 font-bold text-xs border border-stone-300 cursor-pointer"
@@ -654,6 +721,7 @@ export default function App() {
                 ✕ Fechar
               </button>
             </div>
+            <div className="p-4">
             <BuildingPanel
               gameState={gameState}
               onStartConstruction={(bId) => {
@@ -661,6 +729,7 @@ export default function App() {
                 setIsBuildingDrawerOpen(false);
               }}
             />
+            </div>
           </div>
         </div>
       )}
@@ -669,6 +738,7 @@ export default function App() {
       <TechTreeModal
         isOpen={isTechTreeOpen}
         onClose={() => setIsTechTreeOpen(false)}
+        onBack={handleBackToMenu}
         gameState={gameState}
         onResearchTech={handleResearchTech}
       />
@@ -684,11 +754,12 @@ export default function App() {
         onResolveOption={handleResolveEventOption}
       />
 
-      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} onBack={handleBackToMenu} />
 
       <StoryModal
         isOpen={isStoryOpen}
         onClose={() => setIsStoryOpen(false)}
+        onBack={handleBackToMenu}
         gameState={gameState}
       />
 
