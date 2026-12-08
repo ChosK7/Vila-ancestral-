@@ -395,7 +395,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     wood: getNodePos('wood', { x: -6.0, z: -5.5 }),
     stone: getNodePos('stone', { x: 6.5, z: -4.5 }),
     clay: getNodePos('clay', { x: 7.0, z: 3.5 }),
-    storage: getNodePos('campfire', { x: 0, z: 1.2 }),
+    // Ponto de entrega ao lado da fogueira (não no centro dela), para
+    // quem carrega recursos não atravessar o fogo ao depositar.
+    storage: getNodePos('campfire', { x: 0, z: 1.2 }).add(new THREE.Vector3(1.7, 0, 0)),
     campfire: getNodePos('campfire', { x: 0, z: -0.8 }),
     buildersite: getNodePos('buildersite', { x: 3.0, z: 0 }),
     elderDesk: getNodePos('elderDesk', { x: -2.2, z: -2.8 }),
@@ -1041,7 +1043,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         const agentKeys = Array.from(agentsRef.current.keys());
         const idx = agentKeys.indexOf(agent.villager.id);
         const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2;
-        const radius = 1.45 + Math.sin(angle * 4) * 0.25;
+        // Ao redor da fogueira, não em cima dela: o anel antigo (1,45)
+        // deixava o aldeão com os pés no fogo.
+        const radius = 2.1 + Math.sin(angle * 4) * 0.25;
         agent.target = RESOURCE_NODES.campfire.clone().add(
           new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
         );
@@ -1056,7 +1060,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         const agentKeys = Array.from(agentsRef.current.keys());
         const idx = agentKeys.indexOf(agent.villager.id);
         const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2 + Math.PI;
-        const radius = 1.8 + Math.cos(angle * 3) * 0.3;
+        // Ao redor da fogueira, não em cima dela (anel antigo: 1,8).
+        const radius = 2.4 + Math.cos(angle * 3) * 0.3;
         agent.target = RESOURCE_NODES.campfire.clone().add(
           new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
         );
@@ -1431,10 +1436,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               }
             }
 
-            // Small chance to walk to a new spot around the campfire (18% chance)
+            // Small chance to walk to a new spot around the campfire (18% chance).
+            // Anel, não quadrado: o sorteio antigo (±1,5 em x/z) podia mandar
+            // o aldeão para o centro exato da fogueira.
             if (Math.random() < 0.18) {
+              const wanderAngle = Math.random() * Math.PI * 2;
+              const wanderRadius = 1.9 + Math.random() * 0.8;
               agent.target = RESOURCE_NODES.campfire.clone().add(
-                new THREE.Vector3((Math.random() - 0.5) * 3.0, 0, (Math.random() - 0.5) * 3.0)
+                new THREE.Vector3(
+                  Math.cos(wanderAngle) * wanderRadius,
+                  0,
+                  Math.sin(wanderAngle) * wanderRadius
+                )
               );
             }
           }
@@ -1998,7 +2011,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
       {/* Floating Toast Notification */}
       {moveToast && (
-        <div className="absolute top-36 left-1/2 -translate-x-1/2 z-30 bg-[#2C241E]/95 backdrop-blur-xs text-[#FAF3E7] border border-amber-400/60 px-4 py-2 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 pointer-events-none">
+        <div className="absolute top-64 left-1/2 -translate-x-1/2 z-30 bg-[#2C241E]/95 backdrop-blur-xs text-[#FAF3E7] border border-amber-400/60 px-4 py-2 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 pointer-events-none">
           <span>✨</span>
           <span>{moveToast}</span>
         </div>
