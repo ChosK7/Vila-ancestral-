@@ -155,24 +155,47 @@ interface VillagerAgent {
 
 export const DEFAULT_FACILITY_CONFIGS: Record<
   string,
-  { name: string; icon: string; defaultX: number; defaultZ: number; description: string }
+  { name: string; icon: string; defaultX: number; defaultZ: number; description: string; radius: number }
 > = {
-  campfire: { name: 'Fogueira Central & Refeições', icon: '🔥', defaultX: 0, defaultZ: -0.8, description: 'Ponto de encontro onde os aldeões tomam café da manhã, almoçam, jantam e descansam.' },
-  wheat: { name: 'Campos de Trigo (Agricultor)', icon: '🌾', defaultX: -6.5, defaultZ: 4.0, description: 'Plantações douradas de trigo ceifadas pelos agricultores.' },
-  wood: { name: 'Bosque de Coníferas (Lenhador)', icon: '🪵', defaultX: -6.0, defaultZ: -5.5, description: 'Área florestal onde os lenhadores abatem toras de madeira.' },
-  stone: { name: 'Pedreira de Rochas (Pedreiro)', icon: '🪨', defaultX: 6.5, defaultZ: -4.5, description: 'Rochas calcárias e blocos extraídos pelos pedreiros.' },
-  clay: { name: 'Margem Fluvial (Oleiro)', icon: '🧱', defaultX: 7.0, defaultZ: 3.5, description: 'Depósitos de argila e oficinas dos oleiros.' },
-  buildersite: { name: 'Canteiro de Obras (Construtor)', icon: '🔨', defaultX: 3.0, defaultZ: 0, description: 'Andaimagens e obras ativas erguidas pelos construtores.' },
-  elderDesk: { name: 'Mesa de Estudos (Ancião)', icon: '📜', defaultX: -2.2, defaultZ: -2.8, description: 'Altar de pergaminhos e registros do ancião da aldeia.' },
-  guardPost: { name: 'Posto de Sentinela (Guarda)', icon: '🛡️', defaultX: 5.5, defaultZ: 5.0, description: 'Guarita de vigia e patrulha armada dos guardas.' },
-  shelter_1: { name: 'Moradia Inicial', icon: '🛖', defaultX: -2.8, defaultZ: -1.8, description: 'Primeira cabana ou casa de pedra dos aldeões pioneiros.' },
-  shelter_2: { name: 'Segunda Moradia', icon: '🛖', defaultX: -2.8, defaultZ: 1.8, description: 'Habitação para a expansão populacional.' },
-  shelter_3: { name: 'Terceira Moradia', icon: '🛖', defaultX: 2.8, defaultZ: -2.0, description: 'Alojamento comunitário adicional.' },
-  granary: { name: 'Celeiro de Grãos', icon: '🌾', defaultX: 0, defaultZ: 4.0, description: 'Estrutura elevada sobre estacas para estocagem de comida.' },
-  village_well: { name: 'Poço Comunitário', icon: '💧', defaultX: 0, defaultZ: -3.8, description: 'Poço de pedra que fornece água potável e irriga os campos.' },
-  longhouse: { name: 'Casa Comunitária Longa', icon: '🏛️', defaultX: 0, defaultZ: -1.0, description: 'Grande salão comunal da Idade do Bronze.' },
-  ziggurat: { name: 'O Grande Zigurate', icon: '👑', defaultX: 0, defaultZ: -14.0, description: 'Monumento monumental ancestral e triunfo da civilização.' },
+  campfire: { name: 'Fogueira Central & Refeições', icon: '🔥', defaultX: 0, defaultZ: -0.8, description: 'Ponto de encontro onde os aldeões tomam café da manhã, almoçam, jantam e descansam.', radius: 1.0 },
+  wheat: { name: 'Campos de Trigo (Agricultor)', icon: '🌾', defaultX: -6.5, defaultZ: 4.0, description: 'Plantações douradas de trigo ceifadas pelos agricultores.', radius: 2.8 },
+  wood: { name: 'Bosque de Coníferas (Lenhador)', icon: '🪵', defaultX: -6.0, defaultZ: -5.5, description: 'Área florestal onde os lenhadores abatem toras de madeira.', radius: 2.8 },
+  stone: { name: 'Pedreira de Rochas (Pedreiro)', icon: '🪨', defaultX: 6.5, defaultZ: -4.5, description: 'Rochas calcárias e blocos extraídos pelos pedreiros.', radius: 2.4 },
+  clay: { name: 'Margem Fluvial (Oleiro)', icon: '🧱', defaultX: 7.0, defaultZ: 3.5, description: 'Depósitos de argila e oficinas dos oleiros.', radius: 2.0 },
+  buildersite: { name: 'Canteiro de Obras (Construtor)', icon: '🔨', defaultX: 3.0, defaultZ: 0, description: 'Andaimagens e obras ativas erguidas pelos construtores.', radius: 1.8 },
+  elderDesk: { name: 'Mesa de Estudos (Ancião)', icon: '📜', defaultX: -2.2, defaultZ: -2.8, description: 'Altar de pergaminhos e registros do ancião da aldeia.', radius: 1.0 },
+  guardPost: { name: 'Posto de Sentinela (Guarda)', icon: '🛡️', defaultX: 5.5, defaultZ: 5.0, description: 'Guarita de vigia e patrulha armada dos guardas.', radius: 1.0 },
+  shelter_1: { name: 'Moradia Inicial', icon: '🛖', defaultX: -2.8, defaultZ: -1.8, description: 'Primeira cabana ou casa de pedra dos aldeões pioneiros.', radius: 1.4 },
+  shelter_2: { name: 'Segunda Moradia', icon: '🛖', defaultX: -2.8, defaultZ: 1.8, description: 'Habitação para a expansão populacional.', radius: 1.4 },
+  shelter_3: { name: 'Terceira Moradia', icon: '🛖', defaultX: 2.8, defaultZ: -2.0, description: 'Alojamento comunitário adicional.', radius: 1.4 },
+  granary: { name: 'Celeiro de Grãos', icon: '🌾', defaultX: 0, defaultZ: 4.0, description: 'Estrutura elevada sobre estacas para estocagem de comida.', radius: 1.8 },
+  village_well: { name: 'Poço Comunitário', icon: '💧', defaultX: 0, defaultZ: -3.8, description: 'Poço de pedra que fornece água potável e irriga os campos.', radius: 1.0 },
+  longhouse: { name: 'Casa Comunitária Longa', icon: '🏛️', defaultX: 0, defaultZ: -1.0, description: 'Grande salão comunal da Idade do Bronze.', radius: 1.5 },
+  ziggurat: { name: 'O Grande Zigurate', icon: '👑', defaultX: 0, defaultZ: -14.0, description: 'Monumento monumental ancestral e triunfo da civilização.', radius: 4.0 },
 };
+
+// Regra de posicionamento: uma instalação não pode ser colocada sobre outra
+// instalação ou construção já existente na cena. Devolve o id do objeto
+// bloqueador, ou null quando o local está livre. Só contam os objetos que
+// realmente existem na cena (placedIds); construções ainda não erguidas
+// não bloqueiam nada.
+export function findPlacementBlocker(
+  x: number,
+  z: number,
+  movingId: string,
+  positions: Record<string, { x: number; z: number }>,
+  placedIds: string[],
+): string | null {
+  const movingRadius = DEFAULT_FACILITY_CONFIGS[movingId]?.radius ?? 2;
+  for (const id of placedIds) {
+    if (id === movingId) continue;
+    const p = positions[id];
+    if (!p) continue;
+    const otherRadius = DEFAULT_FACILITY_CONFIGS[id]?.radius ?? 2;
+    if (Math.hypot(x - p.x, z - p.z) < movingRadius + otherRadius) return id;
+  }
+  return null;
+}
 
 const FACILITY_STORAGE_KEY = 'vila_ancestral_facility_positions_v1';
 
@@ -291,6 +314,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       if (p) {
         const y = getTerrainHeight(p.x, p.z);
         moveRingRef.current.position.set(p.x, y + 0.06, p.z);
+        // O anel mostra o tamanho da instalação selecionada.
+        const r = DEFAULT_FACILITY_CONFIGS[selectedFacilityId]?.radius ?? 2;
+        moveRingRef.current.scale.setScalar(r / 1.8);
         moveRingRef.current.visible = true;
       }
     } else {
@@ -1153,6 +1179,48 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         const dir = target.clone().sub(pos).normalize();
         pos.x += dir.x * agent.speed * delta;
         pos.z += dir.z * agent.speed * delta;
+
+        // Colisão: aldeões não atravessam uns aos outros nem instalações
+        // e construções. Só desvia em trânsito: perto do destino, deixa
+        // chegar, senão o aldeão nunca alcançaria o trabalho ou a refeição.
+        if (dist > 1.2) {
+          // Separação entre aldeões
+          agentsRef.current.forEach((other) => {
+            if (other === agent) return;
+            const dx = pos.x - other.pos.x;
+            const dz = pos.z - other.pos.z;
+            const d = Math.hypot(dx, dz);
+            const minDist = 0.9;
+            if (d > 0.001 && d < minDist) {
+              const push = minDist - d;
+              pos.x += (dx / d) * push;
+              pos.z += (dz / d) * push;
+            }
+          });
+          // Contorno de instalações e construções. Quando o destino do
+          // aldeão fica dentro da instalação (trabalho, fogueira,
+          // celeiro), ele pode entrar: é para lá que ele está indo.
+          facilityGroupsRef.current.forEach((_, id) => {
+            const p = facilityPositionsRef.current[id];
+            if (!p) return;
+            const r = (DEFAULT_FACILITY_CONFIGS[id]?.radius ?? 2) + 0.5;
+            const tdx = target.x - p.x;
+            const tdz = target.z - p.z;
+            if (Math.hypot(tdx, tdz) < r) return;
+            const dx = pos.x - p.x;
+            const dz = pos.z - p.z;
+            const d = Math.hypot(dx, dz);
+            if (d < r) {
+              if (d > 0.001) {
+                pos.x = p.x + (dx / d) * r;
+                pos.z = p.z + (dz / d) * r;
+              } else {
+                pos.x = p.x + r;
+              }
+            }
+          });
+        }
+
         pos.y = getTerrainHeight(pos.x, pos.z);
         rig.root.position.copy(pos);
 
@@ -1595,6 +1663,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    // Cliques em botões e painéis sobre a cena não giram a câmera nem
+    // disparam o segurar-para-mover.
+    if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
     isDraggingRef.current = true;
     hasDraggedRef.current = false;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
@@ -1642,6 +1713,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   };
 
   const handleWheel = (e: React.WheelEvent) => {
+    // Rolar sobre um painel (ex.: a lista de instalações) não dá zoom.
+    if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
     camAngleRef.current.radius = Math.max(
       5,
       Math.min(24, camAngleRef.current.radius + e.deltaY * 0.02)
@@ -1651,6 +1724,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   // Touch Support (Single touch rotate, pinch zoom)
   const handleTouchStart = (e: React.TouchEvent) => {
+    // Toques em botões e painéis sobre a cena não giram a câmera nem
+    // disparam o segurar-para-mover.
+    if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
     if (e.touches.length === 1) {
       isDraggingRef.current = true;
       hasDraggedRef.current = false;
@@ -1711,6 +1787,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   // Click on 3D objects (Raycasting)
   const handleClick = (e: React.MouseEvent) => {
     if (hasDraggedRef.current) return;
+    // Cliques em botões e painéis sobre a cena não chegam à cena: sem
+    // isso, o "Concluir" do modo mover borbulhava até aqui e movia a
+    // construção para o ponto do solo atrás da barra (click fantasma).
+    if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
     if (!mountRef.current || !sceneRef.current || !cameraRef.current) return;
     const rect = mountRef.current.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1744,13 +1824,28 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
       // 2. If a facility is already selected, clicking on the ground moves it!
       if (selectedFacilityId) {
+        // Só o solo conta como ponto de destino: antes, qualquer objeto
+        // com altura menor que 25 valia, e a instalação caía em cima de
+        // árvores, pedras e construções.
         const groundHits = raycaster.intersectObjects(sceneRef.current.children, true);
-        const groundHit = groundHits.find(
-          (hit) => hit.object.name === 'ground' || Math.abs(hit.point.y) < 25
-        );
+        const groundHit = groundHits.find((hit) => hit.object.name === 'ground');
         if (groundHit) {
           const newX = Math.round(Math.max(-23, Math.min(23, groundHit.point.x)) * 10) / 10;
           const newZ = Math.round(Math.max(-23, Math.min(23, groundHit.point.z)) * 10) / 10;
+
+          // Não colocar sobre outra instalação ou construção existente.
+          const blockedBy = findPlacementBlocker(
+            newX,
+            newZ,
+            selectedFacilityId,
+            facilityPositions,
+            Array.from(facilityGroupsRef.current.keys()),
+          );
+          if (blockedBy) {
+            const blockerCfg = DEFAULT_FACILITY_CONFIGS[blockedBy];
+            setMoveToast(`⚠️ Perto demais de ${blockerCfg?.name || blockedBy}. Escolha um local livre.`);
+            return;
+          }
 
           setFacilityPositions((prev) => ({
             ...prev,
