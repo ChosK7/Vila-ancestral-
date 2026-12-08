@@ -24,6 +24,7 @@ import {
   getTerrainHeight,
   createBorderForestGroup,
   createUndergrowthVegetationGroup,
+  createWoodPileMesh,
 } from './environmentMeshes';
 import {
   Compass,
@@ -131,6 +132,37 @@ export type IdleActionType =
   | 'warm_hands'
   | 'scratch_head';
 
+/**
+ * Objeto natural que o jogador pode mandar um aldeão recolher ou limpar
+ * (Fase 4 — abertura): pilhas de madeira caída (+2 madeiras) e arbustos
+ * (+1 madeira). A tarefa é designada pelo toque e some quando concluída.
+ */
+export interface Collectable {
+  id: string;
+  kind: 'woodPile' | 'shrub';
+  x: number;
+  z: number;
+  resource: 'wood';
+  amount: number;
+  group: THREE.Group;
+}
+
+/**
+ * Posições fixas das pilhas de madeira caída. Todas ficam longe das
+ * instalações (mais de 3,5 de qualquer centro) e dentro da vista inicial.
+ */
+export const WOOD_PILE_POSITIONS: { x: number; z: number }[] = [
+  { x: 9.5, z: 0.5 },
+  { x: -9.5, z: 1.0 },
+  { x: 0.5, z: -8.5 },
+  { x: -1.5, z: 8.5 },
+  { x: 9.0, z: -8.0 },
+  { x: -9.0, z: -9.0 },
+];
+
+export const WOOD_PILE_AMOUNT = 2;
+export const SHRUB_CLEAR_AMOUNT = 1;
+
 interface VillagerAgent {
   villager: Villager;
   rig: CharacterRig;
@@ -142,7 +174,13 @@ interface VillagerAgent {
     | 'carrying_to_storage'
     | 'idle'
     | 'eating_meal'
-    | 'sleeping';
+    | 'sleeping'
+    | 'walking_to_collect'
+    | 'collecting';
+  /** Tarefa de coleta designada pelo jogador (pilha de madeira ou arbusto). */
+  collectTask: Collectable | null;
+  /** Tempo andando até a coleta: acima de 30s sem chegar, desiste. */
+  collectTimeout: number;
   workTimer: number;
   speed: number;
   idleAction: IdleActionType;
@@ -268,6 +306,15 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       const campIdx = list.findIndex((f) => f.id === 'campfire');
       if (campIdx >= 0) list.splice(campIdx, 1);
     }
+    // Setores ainda não descobertos não aparecem no modo mover.
+    if (gameState.quarryDiscovered === false) {
+      const idx = list.findIndex((f) => f.id === 'stone');
+      if (idx >= 0) list.splice(idx, 1);
+    }
+    if (gameState.clayDiscovered === false) {
+      const idx = list.findIndex((f) => f.id === 'clay');
+      if (idx >= 0) list.splice(idx, 1);
+    }
     if (huts > 0 || stone > 0) {
       list.push({ id: 'shelter_1', name: 'Moradia 1', icon: '🛖', description: 'Primeira moradia dos aldeões' });
     }
@@ -291,7 +338,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
 
     return list;
-  }, [gameState.buildings, gameState.zigguratStagesCompleted, gameState.campfireLit]);
+  }, [gameState.buildings, gameState.zigguratStagesCompleted, gameState.campfireLit, gameState.quarryDiscovered, gameState.clayDiscovered]);
 
   // Reset facility positions to default
   const handleResetFacilityPositions = () => {
@@ -354,6 +401,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const agentsRef = useRef<Map<string, VillagerAgent>>(new Map());
   const buildingsGroupRef = useRef<THREE.Group | null>(null);
   const campfireGroupRef = useRef<THREE.Group | null>(null);
+  const stoneGroupRef = useRef<THREE.Group | null>(null);
+  const clayGroupRef = useRef<THREE.Group | null>(null);
+  // Objetos naturais coletáveis (pilhas de madeira e arbustos).
+  const collectablesRef = useRef<Map<string, Collectable>>(new Map());
 
   // Atmospheric Lighting & Day/Night Transition Refs
   const ambientLightRef = useRef<THREE.AmbientLight | null>(null);
@@ -396,6 +447,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   // Touch state
   const touchStartDistRef = useRef<number | null>(null);
+  // Ponto médio anterior do gesto de dois dedos (para deslocar o mapa).
+  const touchMidRef = useRef<{ x: number; y: number } | null>(null);
 
   // Resource nodes positions dynamically linked to facility positions
   const RESOURCE_NODES = useMemo(() => ({
@@ -593,35 +646,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     scene.add(moon);
     moonMeshRef.current = moon;
 
-    // Pathways conforming to undulating terrain heights
-    const createConformingPath = (length: number, width: number, angle: number) => {
-      const pGeo = new THREE.PlaneGeometry(width, length, 2, 24);
-      const pAttr = pGeo.attributes.position;
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
-      for (let i = 0; i < pAttr.count; i++) {
-        const lx = pAttr.getX(i);
-        const ly = pAttr.getY(i);
-        const wx = lx * cosA - ly * sinA;
-        const wz = -(lx * sinA + ly * cosA);
-        pAttr.setZ(i, getTerrainHeight(wx, wz) + 0.025);
-      }
-      pGeo.computeVertexNormals();
-      const pMat = new THREE.MeshStandardMaterial({
-        color: 0xc2a674,
-        roughness: 0.96,
-      });
-      const pMesh = new THREE.Mesh(pGeo, pMat);
-      pMesh.rotation.x = -Math.PI / 2;
-      pMesh.rotation.z = angle;
-      pMesh.receiveShadow = true;
-      return pMesh;
-    };
-
-    const path1 = createConformingPath(20, 1.6, Math.PI / 4);
-    scene.add(path1);
-    const path2 = createConformingPath(20, 1.6, -Math.PI / 4);
-    scene.add(path2);
+    // Sem estradas no início (Fase 4): o vale começa selvagem — só mato,
+    // relva e arbustos. Caminhos e construções surgem com a vila.
 
     // Permanent Nature Nodes / Facilities
     // 1. Wheat Patches (Agricultural Farm area)
@@ -654,12 +680,13 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     scene.add(forestGroup);
     facilityGroupsRef.current.set('wood', forestGroup);
 
-    // 3. Stone Quarry (Rocks area)
+    // 3. Stone Quarry (Rocks area) — fica oculta até ser descoberta (nível 2)
     const stonePos = facilityPositionsRef.current['stone'] || { x: 6.5, z: -4.5 };
     const quarryGroup = new THREE.Group();
     quarryGroup.position.set(stonePos.x, getTerrainHeight(stonePos.x, stonePos.z), stonePos.z);
     quarryGroup.add(createRockQuarryMesh());
     quarryGroup.name = 'facility-stone';
+    stoneGroupRef.current = quarryGroup;
     scene.add(quarryGroup);
     facilityGroupsRef.current.set('stone', quarryGroup);
 
@@ -672,13 +699,52 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     scene.add(campfire);
     facilityGroupsRef.current.set('campfire', campfire);
 
-    // 5. Clay Pit (Oleiro / potter area)
+    // 5. Clay Pit (Oleiro / potter area) — fica oculta até ser descoberta (era 3)
     const clayPos = facilityPositionsRef.current['clay'] || { x: 7.0, z: 3.5 };
     const clayGroup = createClayPitMesh();
     clayGroup.position.set(clayPos.x, getTerrainHeight(clayPos.x, clayPos.z), clayPos.z);
     clayGroup.name = 'facility-clay';
+    clayGroupRef.current = clayGroup;
     scene.add(clayGroup);
     facilityGroupsRef.current.set('clay', clayGroup);
+
+    // 5b. Pilhas de madeira caída (Fase 4 — abertura): madeira solta no
+    // chão para a primeira fogueira. Cada pilha dá 2 madeiras quando um
+    // aldeão designado a recolhe.
+    WOOD_PILE_POSITIONS.forEach((p, i) => {
+      const pile = createWoodPileMesh();
+      pile.position.set(p.x, getTerrainHeight(p.x, p.z), p.z);
+      pile.rotation.y = i * 1.1;
+      pile.name = `collectable-wood-${i}`;
+      scene.add(pile);
+      collectablesRef.current.set(`wood-${i}`, {
+        id: `wood-${i}`,
+        kind: 'woodPile',
+        x: p.x,
+        z: p.z,
+        resource: 'wood',
+        amount: WOOD_PILE_AMOUNT,
+        group: pile,
+      });
+    });
+
+    // 5c. Arbustos coletáveis: os arbustos do mato (nomeados em
+    // createUndergrowthVegetationGroup) podem ser limpos por um aldeão
+    // designado — cada um dá 1 madeira.
+    undergrowthGroupRef.current?.traverse((child) => {
+      if (child instanceof THREE.Group && child.name.startsWith('collectable-shrub-')) {
+        const id = child.name.replace('collectable-shrub-', 'shrub-');
+        collectablesRef.current.set(id, {
+          id,
+          kind: 'shrub',
+          x: child.position.x,
+          z: child.position.z,
+          resource: 'wood',
+          amount: SHRUB_CLEAR_AMOUNT,
+          group: child,
+        });
+      }
+    });
 
     // 6. Active Builder Site (Construtor / builder area)
     const builderPos = facilityPositionsRef.current['buildersite'] || { x: 3.0, z: 0 };
@@ -893,6 +959,20 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     cameraRef.current.lookAt(target);
   };
 
+  // Desloca o alvo da câmera pelo mapa (pan), travado nos limites do
+  // terreno para o jogador não se perder fora da vila.
+  const clampCameraTarget = () => {
+    camTargetRef.current.x = Math.max(-20, Math.min(20, camTargetRef.current.x));
+    camTargetRef.current.z = Math.max(-20, Math.min(20, camTargetRef.current.z));
+  };
+
+  const panCamera = (dx: number, dy: number, speed: number) => {
+    const angle = camAngleRef.current.theta;
+    camTargetRef.current.x -= (Math.cos(angle) * dx - Math.sin(angle) * dy) * speed;
+    camTargetRef.current.z -= (Math.sin(angle) * dx + Math.cos(angle) * dy) * speed;
+    clampCameraTarget();
+  };
+
   // 2. Synchronize Buildings in 3D Scene
   useEffect(() => {
     if (!buildingsGroupRef.current) return;
@@ -977,6 +1057,26 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
   }, [gameState.campfireLit]);
 
+  // 2c. Descoberta de setores (Fase 4): pedreira e argila ficam ocultas
+  // até serem descobertas (nível 2 e era 3). Saves antigos não têm os
+  // campos — neles os setores já existiam, então contam como descobertos.
+  useEffect(() => {
+    const stone = stoneGroupRef.current;
+    if (stone) {
+      const discovered = gameState.quarryDiscovered ?? true;
+      stone.visible = discovered;
+      if (discovered) facilityGroupsRef.current.set('stone', stone);
+      else facilityGroupsRef.current.delete('stone');
+    }
+    const clay = clayGroupRef.current;
+    if (clay) {
+      const discovered = gameState.clayDiscovered ?? true;
+      clay.visible = discovered;
+      if (discovered) facilityGroupsRef.current.set('clay', clay);
+      else facilityGroupsRef.current.delete('clay');
+    }
+  }, [gameState.quarryDiscovered, gameState.clayDiscovered]);
+
   // 3. Synchronize 3D Villagers
   useEffect(() => {
     if (!sceneRef.current) return;
@@ -1014,6 +1114,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           pos: initialPos,
           target: initialPos.clone(),
           state: 'idle',
+          collectTask: null,
+          collectTimeout: 0,
           workTimer: 0,
           speed: 1.8,
           idleAction: (index % 2 === 0 ? 'sway' : 'look_around') as IdleActionType,
@@ -1095,6 +1197,19 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         agent.rig.mealBowl.visible = false;
         return;
       }
+    }
+
+    // 1b. TAREFA DE COLETA DESIGNADA (Fase 4): pilha de madeira ou arbusto
+    // tocado pelo jogador. Tem prioridade sobre o ofício, mas não sobre
+    // refeições e descanso (a seção 1 já retornou nesses casos) — a tarefa
+    // fica guardada em agent.collectTask e retoma na próxima designação.
+    if (agent.collectTask) {
+      agent.target = new THREE.Vector3(agent.collectTask.x, 0, agent.collectTask.z);
+      agent.state = 'walking_to_collect';
+      agent.rig.mealBowl.visible = false;
+      agent.rig.toolSlot.visible = true;
+      setupToolForJob(agent.rig.toolSlot, job);
+      return;
     }
 
     // 2. VERIFICAÇÃO DE EXPEDIENTE INDIVIDUAL:
@@ -1208,6 +1323,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         const dir = target.clone().sub(pos).normalize();
         pos.x += dir.x * agent.speed * delta;
         pos.z += dir.z * agent.speed * delta;
+
+        // Coleta designada: se o aldeão não consegue chegar (local
+        // bloqueado), desiste depois de 30s em vez de andar para sempre.
+        if (agent.state === 'walking_to_collect') {
+          agent.collectTimeout += delta;
+          if (agent.collectTimeout > 30) {
+            agent.collectTask = null;
+            agent.collectTimeout = 0;
+            setMoveToast('Não foi possível alcançar o local.');
+            assignAgentJobBehavior(agent, agent.villager.job, false);
+          }
+        }
 
         // Colisão: aldeões não atravessam uns aos outros nem instalações
         // e construções. Só desvia em trânsito: perto do destino, deixa
@@ -1363,6 +1490,31 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           // Reached resource node -> begin working!
           agent.state = 'working';
           agent.workTimer = 0;
+        } else if (agent.state === 'walking_to_collect') {
+          // Chegou ao objeto designado -> começa a recolher/limpar.
+          agent.state = 'collecting';
+          agent.workTimer = 0;
+        } else if (agent.state === 'collecting') {
+          // Recolhendo: gestos de catar galhos / arrancar o arbusto.
+          agent.workTimer += delta;
+          rig.rightArm.rotation.x = Math.sin(time * 5) * 1.1;
+          rig.leftArm.rotation.x = Math.sin(time * 5) * 0.9;
+          if (agent.workTimer >= 2.0) {
+            const task = agent.collectTask;
+            agent.collectTask = null;
+            agent.workTimer = 0;
+            if (task) {
+              onVillagerGathersRef.current?.(task.resource, task.amount);
+              removeCollectable(task.id);
+              audio.playWood();
+              setMoveToast(
+                task.kind === 'woodPile'
+                  ? `🪵 +${task.amount} madeiras recolhidas!`
+                  : `🌿 Arbusto limpo: +${task.amount} madeira!`
+              );
+            }
+            assignAgentJobBehavior(agent, agent.villager.job, false);
+          }
         } else if (agent.state === 'eating_meal') {
           // =========================================================================
           // REFEIÇÃO COLETIVA: Café ao amanhecer, Almoço ao meio-dia, Jantar à noite
@@ -1683,6 +1835,60 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     return obj ? obj.name.replace('facility-', '') : null;
   };
 
+  const removeCollectable = (id: string) => {
+    const item = collectablesRef.current.get(id);
+    if (!item) return;
+    collectablesRef.current.delete(id);
+    if (item.kind === 'woodPile') {
+      sceneRef.current?.remove(item.group);
+    } else {
+      undergrowthGroupRef.current?.remove(item.group);
+    }
+  };
+
+  const pickCollectableAt = (clientX: number, clientY: number): Collectable | null => {
+    if (!mountRef.current || !cameraRef.current) return null;
+    const rect = mountRef.current.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(x, y), cameraRef.current);
+    const roots: THREE.Object3D[] = [];
+    collectablesRef.current.forEach((c) => roots.push(c.group));
+    const hits = raycaster.intersectObjects(roots, true);
+    if (hits.length === 0) return null;
+    let obj: THREE.Object3D | null = hits[0].object;
+    while (obj && !(obj instanceof THREE.Group && obj.name.startsWith('collectable-'))) {
+      obj = obj.parent;
+    }
+    if (!obj) return null;
+    return Array.from(collectablesRef.current.values()).find((c) => c.group === obj) ?? null;
+  };
+
+  const assignCollectTask = (collectable: Collectable) => {
+    // O aldeão livre mais próximo vai recolher; se os dois já estiverem
+    // coletando, avisa e não faz nada.
+    const candidates: VillagerAgent[] = [];
+    agentsRef.current.forEach((agent) => {
+      if (!agent.collectTask) candidates.push(agent);
+    });
+    candidates.sort(
+      (a, b) =>
+        Math.hypot(a.pos.x - collectable.x, a.pos.z - collectable.z) -
+        Math.hypot(b.pos.x - collectable.x, b.pos.z - collectable.z)
+    );
+    const best = candidates[0] ?? null;
+    if (!best) {
+      setMoveToast('Os aldeões já estão ocupados coletando.');
+      return;
+    }
+    best.collectTask = collectable;
+    best.collectTimeout = 0;
+    assignAgentJobBehavior(best, best.villager.job, false);
+    const label = collectable.kind === 'woodPile' ? 'recolher a madeira' : 'limpar o arbusto';
+    setMoveToast(`${best.villager.name} vai ${label}.`);
+  };
+
   const startLongPress = (clientX: number, clientY: number) => {
     clearLongPress();
     longPressPosRef.current = { x: clientX, y: clientY };
@@ -1728,11 +1934,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     dragStartRef.current = { x: e.clientX, y: e.clientY };
 
     if (isRightClickRef.current) {
-      // Pan camera target
-      const panSpeed = 0.015;
-      const angle = camAngleRef.current.theta;
-      camTargetRef.current.x -= (Math.cos(angle) * dx - Math.sin(angle) * dy) * panSpeed;
-      camTargetRef.current.z -= (Math.sin(angle) * dx + Math.cos(angle) * dy) * panSpeed;
+      // Pan camera target (botão direito do mouse)
+      panCamera(dx, dy, 0.015);
     } else {
       // Rotate camera
       camAngleRef.current.theta -= dx * 0.007;
@@ -1772,9 +1975,14 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       startLongPress(e.touches[0].clientX, e.touches[0].clientY);
     } else if (e.touches.length === 2) {
       isDraggingRef.current = false;
+      clearLongPress();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       touchStartDistRef.current = Math.hypot(dx, dy);
+      touchMidRef.current = {
+        x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        y: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+      };
     }
   };
 
@@ -1811,6 +2019,17 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         5,
         Math.min(24, camAngleRef.current.radius + pinchDelta * 0.05)
       );
+
+      // Deslocar o mapa com dois dedos: o movimento do ponto médio entre
+      // os dedos move o alvo da câmera (pan); a pinça continua dando zoom.
+      const mid = {
+        x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        y: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+      };
+      if (touchMidRef.current) {
+        panCamera(mid.x - touchMidRef.current.x, mid.y - touchMidRef.current.y, 0.02);
+      }
+      touchMidRef.current = mid;
       updateCameraPosition();
     }
   };
@@ -1818,6 +2037,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const handleTouchEnd = () => {
     isDraggingRef.current = false;
     touchStartDistRef.current = null;
+    touchMidRef.current = null;
     clearLongPress();
   };
 
@@ -1898,6 +2118,14 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       return;
     }
 
+    // Coleta designada (Fase 4): tocar numa pilha de madeira ou num
+    // arbusto manda o aldeão livre mais próximo recolher/limpar.
+    const collectable = pickCollectableAt(e.clientX, e.clientY);
+    if (collectable) {
+      assignCollectTask(collectable);
+      return;
+    }
+
     // Raycast character roots
     const characterObjects: THREE.Object3D[] = [];
     agentsRef.current.forEach((agent) => {
@@ -1932,6 +2160,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       if (groundHit) {
         const agent = agentsRef.current.get(selectedVillagerId);
         if (agent) {
+          // Um comando manual cancela a coleta designada.
+          agent.collectTask = null;
           agent.target.copy(groundHit.point);
           agent.target.y = getTerrainHeight(groundHit.point.x, groundHit.point.z);
           agent.state = 'walking_to_resource';
@@ -2202,6 +2432,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           <span>🖱️ Arraste para girar</span>
           <span>·</span>
           <span>📜 Zoom</span>
+          <span>·</span>
+          <span>🗺️ Dois dedos deslocam o mapa</span>
           <span>·</span>
           <span>🎯 Clique nos aldeões</span>
           <button

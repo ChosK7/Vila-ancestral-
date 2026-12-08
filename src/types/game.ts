@@ -185,4 +185,10 @@ export interface GameState {
   firstNightResolved?: boolean;
   /** Como a vila acabou: fome (padrão) ou as trevas da primeira noite. */
   gameOverReason?: 'starvation' | 'darkness';
+  /**
+   * Descoberta de setores (Fase 4): o mapa começa selvagem — a pedreira
+   * só aparece quando a vila chega ao nível 2, e a argila, na era 3.
+   */
+  quarryDiscovered?: boolean;
+  clayDiscovered?: boolean;
 }

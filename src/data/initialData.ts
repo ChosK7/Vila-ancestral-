@@ -786,7 +786,9 @@ export const INITIAL_STATE: GameState = {
   villageLevel: 1,
   villageXP: 0,
   xpToNextLevel: 100,
-  unlockedJobs: ['farmer', 'lumberjack', 'quarryman'],
+  // Abertura (Fase 4): o pedreiro só existe depois que a pedreira é
+  // descoberta (nível 2 da vila). No início, só agricultor e lenhador.
+  unlockedJobs: ['farmer', 'lumberjack'],
   dailyMissions: INITIAL_DAILY_MISSIONS,
   woodConsumedPerTurn: 1,
   turn: 1,
@@ -833,4 +835,7 @@ export const INITIAL_STATE: GameState = {
   // Abertura (Fase 4): a primeira fogueira ainda não foi acesa.
   campfireLit: false,
   firstNightResolved: false,
+  // O mapa começa selvagem: pedreira e argila ainda não foram descobertas.
+  quarryDiscovered: false,
+  clayDiscovered: false,
 };

@@ -38,6 +38,7 @@ import {
 } from './game/BuildingSystem';
 import { advanceSimulationDay } from './game/Simulation';
 import { CAMPFIRE_WOOD_COST, canLightCampfire } from './game/OpeningSystem';
+import { checkSectorDiscovery } from './game/SectorSystem';
 import { updateVillagerWorkStatus } from './game/ScheduleSystem';
 import {
   BookOpen,
@@ -71,6 +72,10 @@ export default function App() {
           parsed.campfireLit = true;
           parsed.firstNightResolved = true;
         }
+        // Migração dos setores (Fase 4): saves antigos já tinham pedreira
+        // e argila à vista e funcionais — contam como descobertos.
+        if (parsed.quarryDiscovered === undefined) parsed.quarryDiscovered = true;
+        if (parsed.clayDiscovered === undefined) parsed.clayDiscovered = true;
         return parsed;
       }
     } catch (e) {
@@ -88,6 +93,9 @@ export default function App() {
   const [isStoryOpen, setIsStoryOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
+  // Abertura (Fase 4): o aviso da fogueira pode ser dispensado — o
+  // objetivo continua na aba Missões até ser concluído.
+  const [isCampfireBannerDismissed, setIsCampfireBannerDismissed] = useState(false);
 
   // Player name editing state
   const [isEditingName, setIsEditingName] = useState(false);
@@ -125,6 +133,43 @@ export default function App() {
 
   // AUTOMATIC TIME CYCLE (gerenciado pelo módulo GameClock)
   useGameClock(setGameState, executeAutoDayAdvance);
+
+  // Descoberta de setores (Fase 4): a pedreira aparece no nível 2 da
+  // vila e a argila, na era 3. O pedreiro é desbloqueado junto com a
+  // pedreira; a argila libera o desbloqueio do oleiro no painel de tarefas.
+  useEffect(() => {
+    setGameState((prev) => {
+      const result = checkSectorDiscovery(prev);
+      if (result.newlyDiscovered.length === 0) return prev;
+      let next: GameState = {
+        ...prev,
+        quarryDiscovered: result.quarryDiscovered,
+        clayDiscovered: result.clayDiscovered,
+        unlockedJobs: result.unlockJobs.length
+          ? [...prev.unlockedJobs, ...result.unlockJobs]
+          : prev.unlockedJobs,
+      };
+      if (result.newlyDiscovered.includes('quarry')) {
+        next = {
+          ...next,
+          journal: addJournalEntry(
+            next,
+            '🪨 Os aldeões encontraram uma pedreira nas colinas! A pedra agora pode ser extraída — o ofício de Pedreiro foi desbloqueado.'
+          ),
+        };
+      }
+      if (result.newlyDiscovered.includes('clay')) {
+        next = {
+          ...next,
+          journal: addJournalEntry(
+            next,
+            '🧱 Com a Era 3, os aldeões encontraram campos de argila na margem do rio. O ofício de Oleiro pode ser desbloqueado.'
+          ),
+        };
+      }
+      return next;
+    });
+  }, [gameState.villageLevel, gameState.currentEra]);
 
   // Add 1 villager to a task
   const handleAddTaskVillager = (job: JobType) => {
@@ -717,16 +762,26 @@ export default function App() {
         />
       </div>
 
-      {/* Abertura (Fase 4): lembrete da primeira fogueira até ela ser acesa */}
-      {!gameState.campfireLit && !gameState.isGameOver && (
+      {/* Abertura (Fase 4): lembrete da primeira fogueira até ela ser acesa.
+          Pode ser dispensado com o X — o objetivo continua na aba Missões. */}
+      {!gameState.campfireLit && !gameState.isGameOver && !isCampfireBannerDismissed && (
         <div className="fixed left-1/2 -translate-x-1/2 z-30 top-[7.5rem] md:top-16 w-[calc(100vw-1.5rem)] max-w-md pointer-events-auto">
-          <div className="bg-[#2B1A12]/95 border-2 border-amber-500/70 rounded-2xl shadow-2xl px-4 py-3 text-center">
-            <p className="text-amber-200 font-display font-black text-sm leading-tight">
+          <div className="relative bg-[#2B1A12]/95 border-2 border-amber-500/70 rounded-2xl shadow-2xl px-4 py-3 text-center">
+            <button
+              onClick={() => setIsCampfireBannerDismissed(true)}
+              aria-label="Dispensar aviso (o objetivo continua em Missões)"
+              title="Dispensar aviso (o objetivo continua em Missões)"
+              className="absolute top-1.5 right-1.5 p-1 rounded-md text-amber-200/70 hover:text-amber-100 hover:bg-white/10 cursor-pointer"
+            >
+              ✕
+            </button>
+            <p className="text-amber-200 font-display font-black text-sm leading-tight pr-5">
               🔥 A noite cai às 21:30 — acenda a fogueira!
             </p>
             <p className="text-amber-100/80 text-xs mt-1">
-              Madeira recolhida: {gameState.resources.wood}/{CAMPFIRE_WOOD_COST}. Designe
-              aldeões para a coleta e acenda o fogo antes que escureça.
+              Madeira recolhida: {gameState.resources.wood}/{CAMPFIRE_WOOD_COST}. Toque
+              numa pilha de madeira ou num arbusto para mandar um aldeão recolher,
+              e acenda o fogo antes que escureça.
             </p>
             <button
               onClick={handleLightCampfire}
@@ -752,6 +807,7 @@ export default function App() {
           onRecruitVillager={handleRecruitVillager}
           onUnlockJob={handleUnlockJob}
           onClaimMissionReward={handleClaimMissionReward}
+          onLightCampfire={handleLightCampfire}
           rates={rates}
         />
       </div>
