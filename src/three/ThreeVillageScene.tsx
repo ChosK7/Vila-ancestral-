@@ -33,7 +33,6 @@ import {
   ZoomIn,
   ZoomOut,
   Check,
-  ChevronDown,
   X,
 } from 'lucide-react';
 import { decimalToTimeString, timeStringToDecimal } from '../game/ScheduleSystem';
@@ -45,9 +44,6 @@ interface ThreeVillageSceneProps {
   onSelectVillager: (villager: Villager | null) => void;
   onVillagerGathers?: (resource: 'food' | 'wood' | 'stone' | 'clay', amount: number) => void;
   onUpdateVillagerSchedule?: (villagerId: string, workStart: number, workEnd: number) => void;
-  // Esconde os botões da cena (Câmera/Seguir) quando um painel superior
-  // está aberto, para eles não ficarem por cima do painel.
-  hideHud?: boolean;
 }
 
 export type TimeOfDay = 'day' | 'sunset' | 'night' | 'dawn';
@@ -186,7 +182,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   onSelectVillager,
   onVillagerGathers,
   onUpdateVillagerSchedule,
-  hideHud = false,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
 
@@ -213,7 +208,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   // Move Facility Mode states
   const [isMoveMode, setIsMoveMode] = useState(false);
-  const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
 
   // Dicas de controle ("Arraste para girar", etc.): aparecem só até o
   // jogador dispensá-las uma vez; depois ficam guardadas.
@@ -1815,41 +1809,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
   };
 
-  // Camera presets focused on task areas (tracking dynamic facility coordinates)
-  const resetCamera = (
-    preset: 'overview' | 'fields' | 'camp' | 'quarry' | 'forest' | 'clay' | 'builder'
-  ) => {
-    if (preset === 'overview') {
-      camAngleRef.current = { theta: Math.PI / 4, phi: Math.PI / 3.2, radius: 16 };
-      camTargetRef.current.set(0, 0.8, 0);
-    } else if (preset === 'fields') {
-      const p = facilityPositionsRef.current['wheat'] || { x: -6.5, z: 4.0 };
-      camAngleRef.current = { theta: Math.PI / 1.8, phi: Math.PI / 3.4, radius: 10 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'forest') {
-      const p = facilityPositionsRef.current['wood'] || { x: -6.0, z: -5.5 };
-      camAngleRef.current = { theta: Math.PI * 0.75, phi: Math.PI / 3.3, radius: 11 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'quarry') {
-      const p = facilityPositionsRef.current['stone'] || { x: 6.5, z: -4.5 };
-      camAngleRef.current = { theta: -Math.PI / 3, phi: Math.PI / 3.4, radius: 10 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'clay') {
-      const p = facilityPositionsRef.current['clay'] || { x: 7.0, z: 3.5 };
-      camAngleRef.current = { theta: -Math.PI * 0.65, phi: Math.PI / 3.3, radius: 10 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'builder') {
-      const p = facilityPositionsRef.current['buildersite'] || { x: 3.0, z: 0 };
-      camAngleRef.current = { theta: -Math.PI / 5, phi: Math.PI / 3.2, radius: 9 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'camp') {
-      const p = facilityPositionsRef.current['campfire'] || { x: 0, z: -0.8 };
-      camAngleRef.current = { theta: 0, phi: Math.PI / 3.0, radius: 8 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    }
-    updateCameraPosition();
-  };
-
   const selectedVillager = gameState.villagers.find((v) => v.id === selectedVillagerId);
 
   return (
@@ -1866,71 +1825,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* 3D View Controls HUD Bar (Positioned below top game header).
-          Some quando um painel superior está aberto, para não ficar por
-          cima dele. */}
-      {!hideHud && (
-      <div className="absolute top-16 right-3 sm:right-4 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
-        {/* Camera Presets — um só botão "Câmera" com menu, em vez da faixa
-            rolável que ocupava uma linha inteira e cortava os nomes */}
-        <div className="pointer-events-auto relative">
-          <div className="bg-[#FDFBF7]/95 backdrop-blur-xs border-2 border-[#33261D] p-1 rounded-xl shadow-md flex items-center gap-1">
-            <button
-              onClick={() => {
-                audio.playWood();
-                setCameraMenuOpen(!cameraMenuOpen);
-              }}
-              className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                cameraMenuOpen ? 'bg-[#33261D] text-white' : 'text-stone-700 hover:bg-[#EFE4CE]'
-              }`}
-              title="Ir para um ponto da vila"
-            >
-              <span className="text-sm">📷</span>
-              <span className="hidden sm:inline">Câmera</span>
-              <ChevronDown size={12} />
-            </button>
-          </div>
-
-          {cameraMenuOpen && (
-            <>
-              <button
-                className="fixed inset-0 z-10 cursor-default"
-                onClick={() => setCameraMenuOpen(false)}
-                aria-label="Fechar menu da câmera"
-              />
-              <div className="absolute right-0 top-full mt-2 z-20 w-52 bg-[#FDFBF7] border-2 border-[#33261D] rounded-xl shadow-2xl p-1 flex flex-col">
-                {(
-                  [
-                    ['overview', '🌍 Geral', 'Visão Geral da Aldeia'],
-                    ['fields', '🌾 Trigo', 'Campos de Trigo (Agricultores)'],
-                    ['forest', '🪵 Floresta', 'Floresta de Coníferas (Lenhadores)'],
-                    ['quarry', '🪨 Pedreira', 'Pedreira de Rochas (Pedreiros)'],
-                    ['clay', '🧱 Argila', 'Margem Fluvial de Argila (Oleiros)'],
-                    ['builder', '🔨 Obras', 'Canteiro de Obras (Construtores)'],
-                    ['camp', '🛖 Centro', 'Centro / Fogueira da Vila'],
-                  ] as const
-                ).map(([preset, label, title]) => (
-                  <button
-                    key={preset}
-                    onClick={() => {
-                      audio.playWood();
-                      resetCamera(preset);
-                      setCameraMenuOpen(false);
-                    }}
-                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 text-left transition-colors cursor-pointer"
-                    title={title}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-      </div>
-      )}
-
       {/* Move Facility Floating Toolbar (entra com segurar numa instalação) */}
       {isMoveMode && (
         <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl bg-[#FDFBF7]/95 backdrop-blur-md border-3 border-[#33261D] rounded-2xl p-3 shadow-2xl animate-in fade-in slide-in-from-top-3 pointer-events-auto">

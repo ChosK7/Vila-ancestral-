@@ -440,13 +440,6 @@ export default function App() {
         onSelectVillager={(v) => setSelectedVillagerId(v ? v.id : null)}
         onVillagerGathers={handleVillagerGathers}
         onUpdateVillagerSchedule={handleUpdateVillagerSchedule}
-        hideHud={
-          isResourceExpanded ||
-          isBuildingDrawerOpen ||
-          isTechTreeOpen ||
-          isHelpOpen ||
-          isStoryOpen
-        }
       />
 
       {/* 2. TOP SINGLE LINE HEADER: "apenas uma linha superior com: Nome do jogador. Barra de recursos expansível ao clicar para recursos que não aparecem." */}
