@@ -183,6 +183,14 @@ export interface GameState {
   campfireLit: boolean;
   /** A primeira noite já foi resolvida (evento dos olhos ou derrota). */
   firstNightResolved?: boolean;
+  /**
+   * Cinemática da escuridão (Fase 4): quando a noite 1 chega sem fogo, a
+   * derrota não é instantânea — o breu cobre a vila, olhos vermelhos
+   * brilham na escuridão e só depois aparece a mensagem de game over.
+   * Fica no estado (e no save) para o jogador não escapar dela
+   * recarregando a página no meio da cena.
+   */
+  darknessCinematic?: boolean;
   /** Como a vila acabou: fome (padrão) ou as trevas da primeira noite. */
   gameOverReason?: 'starvation' | 'darkness';
   /**

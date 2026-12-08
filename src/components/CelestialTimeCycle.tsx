@@ -18,7 +18,7 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
   if (compact) {
     return (
       <div
-        className={`px-1.5 py-1 rounded-lg border-2 border-[#33261D] flex items-center gap-1 transition-all shadow-sm select-none ${
+        className={`px-1 py-1 rounded-lg border-2 border-[#33261D] flex items-center gap-1 transition-all shadow-sm select-none ${
           timeInfo.isDay
             ? 'bg-gradient-to-r from-[#FFFBF0] to-[#FEF3C7] text-[#2C241E]'
             : 'bg-gradient-to-r from-[#0F172A] to-[#1E293B] text-[#93C5FD] border-[#1E293B]'

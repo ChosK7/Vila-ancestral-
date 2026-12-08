@@ -153,10 +153,13 @@ export function processGameTimeTick(
   });
 
   if (firstNight === 'darkness-gameover') {
+    // A derrota não é instantânea: começa a cinemática da escuridão
+    // (o breu cobre a vila e olhos vermelhos brilham) e só depois dela
+    // o jogo marca o game over. O relógio continua andando por trás da
+    // cena, mas a primeira noite já está resolvida e não dispara de novo.
     return {
       ...baseState,
-      isGameOver: true,
-      gameOverReason: 'darkness',
+      darknessCinematic: true,
       firstNightResolved: true,
       journal: addJournalEntry(
         baseState,

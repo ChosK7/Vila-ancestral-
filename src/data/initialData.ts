@@ -840,6 +840,7 @@ export const INITIAL_STATE: GameState = {
   // Abertura (Fase 4): a primeira fogueira ainda não foi acesa.
   campfireLit: false,
   firstNightResolved: false,
+  darknessCinematic: false,
   // O mapa começa selvagem: pedreira e argila ainda não foram descobertas.
   quarryDiscovered: false,
   clayDiscovered: false,

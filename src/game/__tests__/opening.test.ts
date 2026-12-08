@@ -69,13 +69,14 @@ describe('evento Olhos na Escuridão', () => {
 describe('tick do relógio na noite 1', () => {
   const noopDayAdvance = (prev: GameState): GameState => prev;
 
-  test('sem fogueira às 21:30, o jogo termina em derrota pelas trevas', () => {
+  test('sem fogueira às 21:30, começa a cinemática da escuridão (o game over só vem depois dela)', () => {
     const next = processGameTimeTick(
       dayOneState({ gameHour: 21.499, campfireLit: false, introSeen: true }),
       noopDayAdvance
     );
-    expect(next.isGameOver).toBe(true);
-    expect(next.gameOverReason).toBe('darkness');
+    expect(next.darknessCinematic).toBe(true);
+    expect(next.isGameOver).toBe(false);
+    expect(next.gameOverReason).toBeUndefined();
     expect(next.firstNightResolved).toBe(true);
   });
 
@@ -119,6 +120,13 @@ describe('início da tarde e introdução', () => {
       noopDayAdvance
     );
     expect(next.gameHour).toBeGreaterThan(15.5);
+  });
+});
+
+describe('cinemática da escuridão', () => {
+  test('o estado inicial não está na cinemática', () => {
+    expect(INITIAL_STATE.darknessCinematic).toBe(false);
+    expect(INITIAL_STATE.isGameOver).toBe(false);
   });
 });
 

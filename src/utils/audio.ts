@@ -243,6 +243,41 @@ class SoundManager {
     osc.stop(now + 0.3);
   }
 
+  /**
+   * O breu da primeira noite sem fogo: um zumbido grave e dissonante
+   * (dois osciladores baixos desafinados) que cresce devagar e some
+   * quando a escuridão cobre tudo. Dura o tempo da cinemática (~6 s).
+   */
+  public playDarkness() {
+    if (!this.enabled) return;
+    this.initCtx();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const duration = 6;
+    // Batimento dissonante: 55 Hz (Lá grave) contra 58,27 Hz.
+    const freqs = [55, 58.27];
+    freqs.forEach((freq) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 2.5);
+      gain.gain.setValueAtTime(0.14, now + duration - 1.5);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration);
+    });
+  }
+
   public playFanfare() {
     if (!this.enabled) return;
     this.initCtx();

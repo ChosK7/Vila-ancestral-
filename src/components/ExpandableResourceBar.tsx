@@ -54,7 +54,7 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           audio.playWood();
           onToggleExpand();
         }}
-        className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-xs cursor-pointer ${
+        className={`flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-xs cursor-pointer ${
           isExpanded
             ? 'bg-[#33261D] text-[#FFFBF5]'
             : 'bg-[#FFFDF9]/95 text-stone-900 hover:bg-[#F5EAD9]'
@@ -70,15 +70,22 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           <span>🪵</span>
           <strong className="font-mono">{Math.floor(resources.wood)}</strong>
         </span>
-        <span className="text-stone-300">·</span>
-        <span className="flex items-center gap-1">
-          <span>🪨</span>
-          <strong className="font-mono">{Math.floor(resources.stone)}</strong>
+        {/* No celular a barra mostra só comida e madeira — pedra e
+            aldeões/capacidade ficam no painel expandido. Sem isso o
+            cabeçalho não cabe em 360 px e o relógio e o menu ⋯ cortam. */}
+        <span className="hidden sm:flex items-center gap-1.5">
+          <span className="text-stone-300">·</span>
+          <span className="flex items-center gap-1">
+            <span>🪨</span>
+            <strong className="font-mono">{Math.floor(resources.stone)}</strong>
+          </span>
         </span>
-        <span className="text-stone-300">·</span>
-        <span className="flex items-center gap-1">
-          <Users size={12} className="text-amber-800" />
-          <strong className="font-mono">{villagers.length}/{housingCap}</strong>
+        <span className="hidden sm:flex items-center gap-1.5">
+          <span className="text-stone-300">·</span>
+          <span className="flex items-center gap-1">
+            <Users size={12} className="text-amber-800" />
+            <strong className="font-mono">{villagers.length}/{housingCap}</strong>
+          </span>
         </span>
 
         <span className="ml-1 text-[11px] font-hand font-extrabold text-[#78350F] hidden sm:flex items-center gap-0.5 bg-[#FAF3E7] px-1.5 py-0.5 rounded-md border border-stone-300">

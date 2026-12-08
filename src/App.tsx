@@ -13,6 +13,7 @@ import { HelpModal } from './components/HelpModal';
 import { VictoryModal } from './components/VictoryModal';
 import { IntroModal } from './components/IntroModal';
 import { StoryModal } from './components/StoryModal';
+import { DarknessCinematic } from './components/DarknessCinematic';
 import { addJournalEntry } from './game/StorySystem';
 import { audio } from './utils/audio';
 import { useGameClock } from './game/GameClock';
@@ -473,6 +474,17 @@ export default function App() {
     performFullReset();
   };
 
+  // Fim da cinemática da escuridão: só agora a derrota se confirma e a
+  // mensagem de game over aparece — o breu já cobriu tudo.
+  const handleDarknessCinematicComplete = useCallback(() => {
+    setGameState((prev) => ({
+      ...prev,
+      isGameOver: true,
+      gameOverReason: 'darkness',
+      darknessCinematic: false,
+    }));
+  }, []);
+
   // Abertura (Fase 4): acender a primeira fogueira. Custa madeira, é
   // instantâneo e só existe enquanto a fogueira ainda não foi acesa.
   const handleLightCampfire = () => {
@@ -534,7 +546,7 @@ export default function App() {
       />
 
       {/* 2. TOP SINGLE LINE HEADER: "apenas uma linha superior com: Nome do jogador. Barra de recursos expansível ao clicar para recursos que não aparecem." */}
-      <header className="fixed top-0 left-0 right-0 z-30 h-14 bg-[#F5EAD9]/95 backdrop-blur-md border-b-3 border-[#33261D] px-2 sm:px-5 flex items-center justify-between gap-1.5 shadow-md">
+      <header className="fixed top-0 left-0 right-0 z-30 h-14 bg-[#F5EAD9]/95 backdrop-blur-md border-b-3 border-[#33261D] px-2 sm:px-5 flex items-center justify-between gap-1 shadow-md">
         {/* Left: Player Name & Season */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Player Name (Clickable / Editable) */}
@@ -564,7 +576,7 @@ export default function App() {
             </form>
           ) : gameState.playerNameLocked ? (
             <div
-              className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
+              className="flex items-center gap-1.5 px-1.5 sm:px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
               title="O nome da vila só pode ser alterado uma vez"
             >
               <span className="text-sm">👑</span>
@@ -584,7 +596,7 @@ export default function App() {
                 setTempPlayerName(gameState.playerName || 'Líder Tribal');
                 setIsEditingName(true);
               }}
-              className="group flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] hover:bg-[#EFE4CE] transition-all cursor-pointer shadow-2xs"
+              className="group flex items-center gap-1.5 px-1.5 sm:px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] hover:bg-[#EFE4CE] transition-all cursor-pointer shadow-2xs"
               title="Clique para editar o Nome do Jogador (só pode ser alterado uma vez)"
             >
               <span className="text-sm">👑</span>
@@ -883,8 +895,18 @@ export default function App() {
         villagersCount={gameState.villagers.length}
       />
 
+      {gameState.darknessCinematic && !gameState.isGameOver && (
+        <DarknessCinematic onComplete={handleDarknessCinematicComplete} />
+      )}
+
       {gameState.isGameOver && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+            gameState.gameOverReason === 'darkness'
+              ? 'bg-black'
+              : 'bg-black/70 backdrop-blur-sm'
+          }`}
+        >
           <div className="w-full max-w-md bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl px-6 py-8 text-center">
             <div className="text-5xl mb-3">
               {gameState.gameOverReason === 'darkness' ? '🌑' : '💀'}
