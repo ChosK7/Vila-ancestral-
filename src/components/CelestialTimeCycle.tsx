@@ -12,11 +12,8 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
   gameState,
   compact = false,
 }) => {
-  const { gameHour = 6.0, turn, seasonIndex } = gameState;
+  const { gameHour = 6.0, turn } = gameState;
   const timeInfo = getCelestialTimeInfo(gameHour);
-
-  const seasonNames = ['Primavera', 'Verão', 'Outono', 'Inverno'];
-  const seasonIcons = ['🌱', '☀️', '🍂', '❄️'];
 
   if (compact) {
     return (
@@ -132,16 +129,6 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
           </span>
         </div>
 
-      </div>
-
-      {/* Season & Year Badge */}
-      <div className="hidden xl:flex items-center gap-1.5 bg-[#FAF3E7] border-2 border-stone-300 px-2.5 py-1 rounded-xl text-xs font-semibold text-stone-700">
-        <span>{seasonIcons[seasonIndex]}</span>
-        <span className="font-display font-extrabold text-[#78350F]">
-          {seasonNames[seasonIndex]}
-        </span>
-        <span className="text-stone-400">·</span>
-        <span className="text-[11px] font-mono font-bold">Ano {gameState.year}</span>
       </div>
     </div>
   );
