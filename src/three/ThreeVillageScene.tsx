@@ -237,6 +237,17 @@ export function findPlacementBlocker(
 
 export const FACILITY_STORAGE_KEY = 'vila_ancestral_facility_positions_v1';
 
+/**
+ * A fazenda (campo de trigo) só existe depois da primeira moradia: o
+ * trigo entra como fazenda construída pelo jogador, não como plantação
+ * selvagem. Sem moradia, não há fazenda — e o agricultor fica ocioso.
+ */
+export const isFarmEstablished = (buildings: GameState['buildings']): boolean => {
+  const huts = buildings.hut?.count || 0;
+  const stoneDwellings = buildings.stone_dwelling?.count || 0;
+  return huts + stoneDwellings > 0;
+};
+
 export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   gameState,
   selectedVillagerId,
@@ -276,7 +287,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     typeof localStorage !== 'undefined' ? localStorage : null
   ));
   const [movingFacilityId, setMovingFacilityId] = useState<string | null>(null);
-  const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>('wheat');
+  const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
   const [moveToast, setMoveToast] = useState<string | null>(null);
 
   const facilityGroupsRef = useRef<Map<string, THREE.Group>>(new Map());
@@ -324,6 +335,11 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         if (idx >= 0) list.splice(idx, 1);
       }
     });
+    // Sem a primeira moradia, não há fazenda — o trigo não aparece.
+    if (!isFarmEstablished(gameState.buildings)) {
+      const idx = list.findIndex((f) => f.id === 'wheat');
+      if (idx >= 0) list.splice(idx, 1);
+    }
     if (huts > 0 || stone > 0) {
       list.push({ id: 'shelter_1', name: 'Moradia 1', icon: '🛖', description: 'Primeira moradia dos aldeões' });
     }
@@ -412,6 +428,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const campfireGroupRef = useRef<THREE.Group | null>(null);
   const stoneGroupRef = useRef<THREE.Group | null>(null);
   const clayGroupRef = useRef<THREE.Group | null>(null);
+  const wheatGroupRef = useRef<THREE.Group | null>(null);
   // Postos de trabalho construídos: só existem quando o ofício desbloqueia.
   const builderGroupRef = useRef<THREE.Group | null>(null);
   const elderGroupRef = useRef<THREE.Group | null>(null);
@@ -667,6 +684,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
     // Permanent Nature Nodes / Facilities
     // 1. Wheat Patches (Agricultural Farm area)
+    // Campo de trigo (fazenda): só existe depois da primeira moradia.
+    // No início não há fazenda — o trigo é uma construção do jogador.
     const wheatPos = facilityPositionsRef.current['wheat'] || { x: -6.5, z: 4.0 };
     const wheatGroup = new THREE.Group();
     wheatGroup.position.set(wheatPos.x, getTerrainHeight(wheatPos.x, wheatPos.z), wheatPos.z);
@@ -675,6 +694,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     wheatPatch2.position.set(2.5, 0, -1.0);
     wheatGroup.add(wheatPatch2);
     wheatGroup.name = 'facility-wheat';
+    wheatGroupRef.current = wheatGroup;
     scene.add(wheatGroup);
     facilityGroupsRef.current.set('wheat', wheatGroup);
 
@@ -1118,6 +1138,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     if (guardPost2Ref.current) guardPost2Ref.current.visible = jobs.includes('guard');
   }, [gameState.unlockedJobs]);
 
+  // 2e. Fazenda (Fase 4): o campo de trigo só aparece depois da primeira
+  // moradia. Sem cabana ou casa de pedra, não há fazenda — o trigo é uma
+  // construção do jogador, não uma plantação selvagem no início.
+  useEffect(() => {
+    const wheat = wheatGroupRef.current;
+    if (!wheat) return;
+    const established = isFarmEstablished(gameState.buildings);
+    wheat.visible = established;
+    if (established) facilityGroupsRef.current.set('wheat', wheat);
+    else facilityGroupsRef.current.delete('wheat');
+  }, [gameState.buildings]);
+
   // 3. Synchronize 3D Villagers
   useEffect(() => {
     if (!sceneRef.current) return;
@@ -1298,7 +1330,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     setupToolForJob(agent.rig.toolSlot, job);
 
     if (job === 'farmer') {
-      // 🌾 Move para os CAMPOS DE TRIGO
+      // 🌾 CAMPOS DE TRIGO — só existem depois da primeira moradia. Sem
+      // fazenda, o agricultor fica ocioso perto da fogueira (não colhe
+      // trigo invisível). A produção diária do ofício continua valendo.
+      if (!isFarmEstablished(gameState.buildings)) {
+        agent.target = getNodePos('campfire', { x: 0, z: 1.2 }).add(
+          new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2)
+        );
+        agent.state = 'idle';
+        agent.idleDuration = 4.0 + Math.random() * 4.0;
+        agent.rig.wheatCarry.visible = false;
+        return;
+      }
       agent.target = RESOURCE_NODES.wheat.clone().add(
         new THREE.Vector3((Math.random() - 0.5) * 2.2, 0, (Math.random() - 0.5) * 2.2)
       );
@@ -2248,7 +2291,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   return (
     <div
       ref={mountRef}
-      className="absolute inset-0 w-full h-full overflow-hidden bg-[#DCE7EB] cursor-grab active:cursor-grabbing select-none"
+      className="absolute inset-0 w-full h-full overflow-hidden bg-[#DCE7EB] cursor-grab active:cursor-grabbing select-none touch-none"
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}

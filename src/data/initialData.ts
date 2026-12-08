@@ -781,7 +781,12 @@ export const INITIAL_STATE: GameState = {
   playerName: 'Líder da Vila',
   playerNameLocked: false,
   autoAssignIdle: true,
-  gameHour: 5.6,
+  // Abertura (Fase 4): o jogo começa às 15:30 — o sol já vai baixo e a
+  // noite vem chegando, como diz a introdução. O jogador tem das 15:30
+  // às 21:30 (cerca de 4 minutos reais) para recolher madeira e acender
+  // a fogueira. Começar de madrugada (05:36) contradizia a história e
+  // deixava a manhã inteira ociosa antes do primeiro desafio.
+  gameHour: 15.5,
   isTimePaused: false,
   villageLevel: 1,
   villageXP: 0,

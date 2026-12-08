@@ -534,7 +534,7 @@ export default function App() {
       />
 
       {/* 2. TOP SINGLE LINE HEADER: "apenas uma linha superior com: Nome do jogador. Barra de recursos expansível ao clicar para recursos que não aparecem." */}
-      <header className="fixed top-0 left-0 right-0 z-30 h-14 bg-[#F5EAD9]/95 backdrop-blur-md border-b-3 border-[#33261D] px-3 sm:px-5 flex items-center justify-between gap-2 shadow-md">
+      <header className="fixed top-0 left-0 right-0 z-30 h-14 bg-[#F5EAD9]/95 backdrop-blur-md border-b-3 border-[#33261D] px-2 sm:px-5 flex items-center justify-between gap-1.5 shadow-md">
         {/* Left: Player Name & Season */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Player Name (Clickable / Editable) */}
@@ -564,17 +564,17 @@ export default function App() {
             </form>
           ) : gameState.playerNameLocked ? (
             <div
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
+              className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
               title="O nome da vila só pode ser alterado uma vez"
             >
               <span className="text-sm">👑</span>
-              <div className="text-left">
+              <div className="text-left min-w-0">
                 <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block leading-none">
                   Jogador
                 </span>
                 <span className="font-display font-black text-xs sm:text-sm text-[#2C241E] leading-tight flex items-center gap-1">
-                  {gameState.playerName || 'Líder Tribal'}
-                  <span className="text-[10px]" title="Nome travado">🔒</span>
+                  <span className="max-w-[88px] sm:max-w-none truncate">{gameState.playerName || 'Líder Tribal'}</span>
+                  <span className="text-[10px] hidden sm:inline" title="Nome travado">🔒</span>
                 </span>
               </div>
             </div>
@@ -584,17 +584,17 @@ export default function App() {
                 setTempPlayerName(gameState.playerName || 'Líder Tribal');
                 setIsEditingName(true);
               }}
-              className="group flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] hover:bg-[#EFE4CE] transition-all cursor-pointer shadow-2xs"
+              className="group flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] hover:bg-[#EFE4CE] transition-all cursor-pointer shadow-2xs"
               title="Clique para editar o Nome do Jogador (só pode ser alterado uma vez)"
             >
               <span className="text-sm">👑</span>
-              <div className="text-left">
+              <div className="text-left min-w-0">
                 <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block leading-none">
                   Jogador
                 </span>
                 <span className="font-display font-black text-xs sm:text-sm text-[#2C241E] leading-tight flex items-center gap-1">
-                  {gameState.playerName || 'Líder Tribal'}
-                  <Edit2 size={10} className="text-stone-400 group-hover:text-stone-700" />
+                  <span className="max-w-[88px] sm:max-w-none truncate">{gameState.playerName || 'Líder Tribal'}</span>
+                  <Edit2 size={10} className="text-stone-400 group-hover:text-stone-700 hidden sm:inline" />
                 </span>
               </div>
             </button>

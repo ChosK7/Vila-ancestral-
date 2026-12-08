@@ -98,6 +98,11 @@ export function processGameTimeTick(
 ): GameState {
   if (prev.isGameOver || prev.isTimePaused) return prev;
 
+  // Abertura (Fase 4): o relógio fica parado enquanto a introdução está
+  // aberta — o jogador não perde o tempo da tarde lendo a história.
+  // O tempo só anda depois que ele fecha a introdução e começa a jogar.
+  if (!prev.introSeen) return prev;
+
   const currentHour = prev.gameHour ?? 6.0;
   const { nextHour, wrapped, remainingHour } = advanceGameHour(currentHour);
 
