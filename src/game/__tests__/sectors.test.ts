@@ -62,6 +62,14 @@ describe('descoberta de setores', () => {
     expect(INITIAL_STATE.unlockedJobs).not.toContain('quarryman');
     expect(INITIAL_STATE.unlockedJobs).toEqual(['farmer', 'lumberjack']);
   });
+
+  test('o estado inicial não tem nenhum posto de trabalho construído', () => {
+    // Canteiro, mesa do ancião e postos de guarda só aparecem quando o
+    // ofício desbloqueia — no início não há nenhuma construção.
+    expect(INITIAL_STATE.unlockedJobs).not.toContain('builder');
+    expect(INITIAL_STATE.unlockedJobs).not.toContain('elder');
+    expect(INITIAL_STATE.unlockedJobs).not.toContain('guard');
+  });
 });
 
 describe('pilhas de madeira caída', () => {

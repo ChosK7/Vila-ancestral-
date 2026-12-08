@@ -235,7 +235,7 @@ export function findPlacementBlocker(
   return null;
 }
 
-const FACILITY_STORAGE_KEY = 'vila_ancestral_facility_positions_v1';
+export const FACILITY_STORAGE_KEY = 'vila_ancestral_facility_positions_v1';
 
 export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   gameState,
@@ -315,6 +315,15 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       const idx = list.findIndex((f) => f.id === 'clay');
       if (idx >= 0) list.splice(idx, 1);
     }
+    // Postos de trabalho com o ofício trancado também não aparecem.
+    const jobs = gameState.unlockedJobs ?? ['farmer', 'lumberjack'];
+    (['buildersite', 'elderDesk', 'guardPost'] as const).forEach((id) => {
+      const job = id === 'buildersite' ? 'builder' : id === 'elderDesk' ? 'elder' : 'guard';
+      if (!jobs.includes(job)) {
+        const idx = list.findIndex((f) => f.id === id);
+        if (idx >= 0) list.splice(idx, 1);
+      }
+    });
     if (huts > 0 || stone > 0) {
       list.push({ id: 'shelter_1', name: 'Moradia 1', icon: '🛖', description: 'Primeira moradia dos aldeões' });
     }
@@ -338,7 +347,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
 
     return list;
-  }, [gameState.buildings, gameState.zigguratStagesCompleted, gameState.campfireLit, gameState.quarryDiscovered, gameState.clayDiscovered]);
+  }, [gameState.buildings, gameState.zigguratStagesCompleted, gameState.campfireLit, gameState.quarryDiscovered, gameState.clayDiscovered, gameState.unlockedJobs]);
 
   // Reset facility positions to default
   const handleResetFacilityPositions = () => {
@@ -403,6 +412,13 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const campfireGroupRef = useRef<THREE.Group | null>(null);
   const stoneGroupRef = useRef<THREE.Group | null>(null);
   const clayGroupRef = useRef<THREE.Group | null>(null);
+  // Postos de trabalho construídos: só existem quando o ofício desbloqueia.
+  const builderGroupRef = useRef<THREE.Group | null>(null);
+  const elderGroupRef = useRef<THREE.Group | null>(null);
+  const guardPost1Ref = useRef<THREE.Group | null>(null);
+  const guardPost2Ref = useRef<THREE.Group | null>(null);
+  // Fila de coleta designada (quando os dois aldeões estão ocupados).
+  const collectQueueRef = useRef<Collectable[]>([]);
   // Objetos naturais coletáveis (pilhas de madeira e arbustos).
   const collectablesRef = useRef<Map<string, Collectable>>(new Map());
 
@@ -746,33 +762,40 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       }
     });
 
-    // 6. Active Builder Site (Construtor / builder area)
+    // 6. Active Builder Site (Construtor / builder area) — só existe
+    // quando o ofício de Construtor desbloqueia; no início não há nada.
     const builderPos = facilityPositionsRef.current['buildersite'] || { x: 3.0, z: 0 };
     const builderGroup = createBuilderSiteMesh();
     builderGroup.position.set(builderPos.x, getTerrainHeight(builderPos.x, builderPos.z), builderPos.z);
     builderGroup.name = 'facility-buildersite';
+    builderGroupRef.current = builderGroup;
     scene.add(builderGroup);
     facilityGroupsRef.current.set('buildersite', builderGroup);
 
-    // 7. Elder Study Altar & Table (Ancião / elder research area)
+    // 7. Elder Study Altar & Table (Ancião / elder research area) — só
+    // existe quando o ofício de Ancião desbloqueia.
     const elderPos = facilityPositionsRef.current['elderDesk'] || { x: -2.2, z: -2.8 };
     const elderGroup = createElderDeskMesh();
     elderGroup.position.set(elderPos.x, getTerrainHeight(elderPos.x, elderPos.z), elderPos.z);
     elderGroup.name = 'facility-elderDesk';
+    elderGroupRef.current = elderGroup;
     scene.add(elderGroup);
     facilityGroupsRef.current.set('elderDesk', elderGroup);
 
-    // 8. Guard Watchposts (Guarda / guard perimeter posts)
+    // 8. Guard Watchposts (Guarda / guard perimeter posts) — só existem
+    // quando o ofício de Guarda desbloqueia.
     const guardPos = facilityPositionsRef.current['guardPost'] || { x: 5.5, z: 5.0 };
     const guardPost1 = createGuardPostMesh();
     guardPost1.position.set(guardPos.x, getTerrainHeight(guardPos.x, guardPos.z), guardPos.z);
     guardPost1.name = 'facility-guardPost';
+    guardPost1Ref.current = guardPost1;
     scene.add(guardPost1);
     facilityGroupsRef.current.set('guardPost', guardPost1);
 
     const guardPost2 = createGuardPostMesh();
     guardPost2.position.set(-guardPos.x, getTerrainHeight(-guardPos.x, guardPos.z), guardPos.z);
     guardPost2.name = 'guard_node_2';
+    guardPost2Ref.current = guardPost2;
     scene.add(guardPost2);
 
     // Buildings container group
@@ -1077,6 +1100,24 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
   }, [gameState.quarryDiscovered, gameState.clayDiscovered]);
 
+  // 2d. Postos de trabalho construídos (Fase 4): canteiro de obras, mesa
+  // do ancião e postos de guarda só existem quando o ofício desbloqueia.
+  // No início não há nenhuma construção — só mato e as pilhas de madeira.
+  useEffect(() => {
+    const jobs = gameState.unlockedJobs ?? ['farmer', 'lumberjack'];
+    const toggle = (group: THREE.Group | null, id: string, unlocked: boolean) => {
+      if (!group) return;
+      group.visible = unlocked;
+      if (unlocked) facilityGroupsRef.current.set(id, group);
+      else facilityGroupsRef.current.delete(id);
+    };
+    toggle(builderGroupRef.current, 'buildersite', jobs.includes('builder'));
+    toggle(elderGroupRef.current, 'elderDesk', jobs.includes('elder'));
+    toggle(guardPost1Ref.current, 'guardPost', jobs.includes('guard'));
+    // O segundo posto é decorativo (não está em facilityGroupsRef).
+    if (guardPost2Ref.current) guardPost2Ref.current.visible = jobs.includes('guard');
+  }, [gameState.unlockedJobs]);
+
   // 3. Synchronize 3D Villagers
   useEffect(() => {
     if (!sceneRef.current) return;
@@ -1155,6 +1196,16 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
   }, [currentRoutine]);
 
+  // Envia o aldeão para a coleta designada (pilha de madeira ou arbusto).
+  const startCollectTask = (agent: VillagerAgent) => {
+    if (!agent.collectTask) return;
+    agent.target = new THREE.Vector3(agent.collectTask.x, 0, agent.collectTask.z);
+    agent.state = 'walking_to_collect';
+    agent.rig.mealBowl.visible = false;
+    agent.rig.toolSlot.visible = true;
+    setupToolForJob(agent.rig.toolSlot, agent.villager.job);
+  };
+
   const assignAgentJobBehavior = (
     agent: VillagerAgent,
     job: JobType,
@@ -1166,6 +1217,14 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // 1. REFEIÇÕES / DESCANSO: Somente se não for atribuição manual direta ou início de turno
     if (!forceWork) {
       if (routine === 'breakfast' || routine === 'lunch' || routine === 'dinner') {
+        // A coleta designada pelo jogador interrompe a refeição: no
+        // início do jogo os aldeões devem estar disponíveis, não presos
+        // ao café da manhã. Ao concluir, voltam a comer se ainda for
+        // horário. O sono (abaixo) não é interrompido.
+        if (agent.collectTask) {
+          startCollectTask(agent);
+          return;
+        }
         const agentKeys = Array.from(agentsRef.current.keys());
         const idx = agentKeys.indexOf(agent.villager.id);
         const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2;
@@ -1200,15 +1259,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
 
     // 1b. TAREFA DE COLETA DESIGNADA (Fase 4): pilha de madeira ou arbusto
-    // tocado pelo jogador. Tem prioridade sobre o ofício, mas não sobre
-    // refeições e descanso (a seção 1 já retornou nesses casos) — a tarefa
-    // fica guardada em agent.collectTask e retoma na próxima designação.
+    // tocado pelo jogador. Tem prioridade sobre o ofício e sobre a
+    // refeição (a seção 1 já a deixa passar), mas não sobre o sono — a
+    // tarefa fica guardada em agent.collectTask e retoma na próxima
+    // designação.
     if (agent.collectTask) {
-      agent.target = new THREE.Vector3(agent.collectTask.x, 0, agent.collectTask.z);
-      agent.state = 'walking_to_collect';
-      agent.rig.mealBowl.visible = false;
-      agent.rig.toolSlot.visible = true;
-      setupToolForJob(agent.rig.toolSlot, job);
+      startCollectTask(agent);
       return;
     }
 
@@ -1514,6 +1570,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               );
             }
             assignAgentJobBehavior(agent, agent.villager.job, false);
+            // Fila de coleta: o próximo objeto vai para o primeiro
+            // aldeão livre (a designação respeita a refeição e o sono).
+            const next = collectQueueRef.current.shift();
+            if (next && collectablesRef.current.has(next.id)) {
+              assignCollectTask(next);
+            }
           }
         } else if (agent.state === 'eating_meal') {
           // =========================================================================
@@ -1866,8 +1928,17 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   };
 
   const assignCollectTask = (collectable: Collectable) => {
+    // Tocar no mesmo objeto duas vezes não duplica a tarefa.
+    const alreadyAssigned = Array.from(agentsRef.current.values()).some(
+      (a) => a.collectTask?.id === collectable.id
+    );
+    const alreadyQueued = collectQueueRef.current.some((c) => c.id === collectable.id);
+    if (alreadyAssigned || alreadyQueued) {
+      setMoveToast('Isso já está na fila de coleta.');
+      return;
+    }
     // O aldeão livre mais próximo vai recolher; se os dois já estiverem
-    // coletando, avisa e não faz nada.
+    // coletando, o objeto entra na fila e o primeiro que terminar vai.
     const candidates: VillagerAgent[] = [];
     agentsRef.current.forEach((agent) => {
       if (!agent.collectTask) candidates.push(agent);
@@ -1879,7 +1950,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     );
     const best = candidates[0] ?? null;
     if (!best) {
-      setMoveToast('Os aldeões já estão ocupados coletando.');
+      collectQueueRef.current.push(collectable);
+      setMoveToast('Na fila: um aldeão vai recolher assim que terminar.');
       return;
     }
     best.collectTask = collectable;

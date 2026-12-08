@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { GameState, JobType, Villager } from './types/game';
 import { FIRST_NIGHT_EVENT, INITIAL_STATE, RANDOM_EVENTS } from './data/initialData';
-import { ThreeVillageScene } from './three/ThreeVillageScene';
+import { ThreeVillageScene, FACILITY_STORAGE_KEY } from './three/ThreeVillageScene';
 import { ExpandableResourceBar } from './components/ExpandableResourceBar';
 import { TaskAssignmentBar } from './components/TaskAssignmentBar';
 import { BuildingPanel } from './components/BuildingPanel';
@@ -47,7 +47,6 @@ import {
   HelpCircle,
   Menu,
   Play,
-  RotateCcw,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -445,18 +444,33 @@ export default function App() {
     });
   };
 
-  // Reset Game
+  // Chave que força a cena 3D a remontar do zero num recomeço.
+  const [sceneKey, setSceneKey] = useState(0);
+
+  // Reinício de verdade (derrota ou vitória): limpa o save, as posições
+  // das instalações e remonta a cena 3D — as pilhas de madeira e os
+  // arbustos voltam, a câmera volta ao centro e o aviso da fogueira
+  // reaparece. O reinício antigo só trocava o estado e deixava o mapa
+  // no estado anterior (por isso "não reiniciava de fato").
+  const performFullReset = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(FACILITY_STORAGE_KEY);
+    setIsCampfireBannerDismissed(false);
+    setSelectedVillagerId(null);
+    setSceneKey((k) => k + 1);
+    setGameState(INITIAL_STATE);
+  };
+
+  // Reset Game (só a tela de vitória usa: recomeçar depois de vencer)
   const handleResetGame = () => {
     if (window.confirm('Deseja realmente recomeçar a vila com os 2 aldeões iniciais?')) {
-      localStorage.removeItem(STORAGE_KEY);
-      setGameState(INITIAL_STATE);
+      performFullReset();
     }
   };
 
   // Restart after game over (o botão da tela de derrota já é a confirmação)
   const handleRestartAfterGameOver = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setGameState(INITIAL_STATE);
+    performFullReset();
   };
 
   // Abertura (Fase 4): acender a primeira fogueira. Custa madeira, é
@@ -511,6 +525,7 @@ export default function App() {
     <div className="h-screen w-screen overflow-hidden relative bg-[#DCE7EB] font-sans selection:bg-[#DEB887] select-none">
       {/* 1. FULLSCREEN 3D GAME VIEWPORT (Takes the whole screen edge-to-edge) */}
       <ThreeVillageScene
+        key={sceneKey}
         gameState={gameState}
         selectedVillagerId={selectedVillagerId}
         onSelectVillager={(v) => setSelectedVillagerId(v ? v.id : null)}
@@ -616,7 +631,7 @@ export default function App() {
               audio.playWood();
               setIsBuildingDrawerOpen(!isBuildingDrawerOpen);
             }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs hidden sm:flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs hidden md:flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
               isBuildingDrawerOpen
                 ? 'bg-[#33261D] text-white border-[#33261D]'
                 : 'bg-[#FFFDF9] text-stone-900 border-[#33261D] hover:bg-[#EBDDC8]'
@@ -633,7 +648,7 @@ export default function App() {
               audio.playWood();
               setIsTechTreeOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden sm:flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden md:flex items-center gap-1.5 shadow-xs cursor-pointer"
             title="Pesquisas tecnológicas"
           >
             <BookOpen size={14} />
@@ -646,22 +661,29 @@ export default function App() {
               audio.playWood();
               setIsStoryOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden sm:flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden md:flex items-center gap-1.5 shadow-xs cursor-pointer"
             title="História, objetivos e crônica da vila"
           >
             <span className="text-sm">📖</span>
             <span className="hidden sm:inline">História</span>
           </button>
 
-          {/* Relógio no topo só no desktop: no celular ele vira um indicador
-              flutuante sobre a cena, para o cabeçalho caber na tela */}
+          {/* Relógio integrado à barra superior: compacto no celular
+              (só ícone + hora) e completo no desktop. Não há mais relógio
+              flutuante sobre a cena — ele cobria os outros menus. */}
+          <div className="md:hidden">
+            <CelestialTimeCycle gameState={gameState} compact />
+          </div>
           <div className="hidden md:block">
             <CelestialTimeCycle
               gameState={gameState}
               />
           </div>
 
-          {/* Sound / Help / Reset — só no desktop, no celular vão para o menu ⋯ */}
+          {/* Som / Ajuda — só no desktop, no celular vão para o menu ⋯.
+              Não há botão de reiniciar no jogo: ele facilitava demais e o
+              reinício antigo nem era completo. Recomeçar só existe depois
+              de derrota ou vitória, e agora é um reinício de verdade. */}
           <div className="hidden md:flex items-center gap-1.5">
             <button
               onClick={handleToggleSound}
@@ -678,17 +700,9 @@ export default function App() {
             >
               <HelpCircle size={14} />
             </button>
-
-            <button
-              onClick={handleResetGame}
-              className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-red-50 hover:text-red-700 transition-colors"
-              title="Reiniciar Jogo"
-            >
-              <RotateCcw size={14} />
-            </button>
           </div>
 
-          {/* Menu ⋯ do celular: Construir, Pesquisas, História, Som, Ajuda, Reiniciar */}
+          {/* Menu ⋯ do celular: Construir, Pesquisas, História, Som, Ajuda */}
           <div className="relative md:hidden">
             <button
               onClick={() => {
@@ -742,25 +756,12 @@ export default function App() {
                   >
                     ❓ Ajuda
                   </button>
-                  <button
-                    onClick={() => { setIsMobileMenuOpen(false); handleResetGame(); }}
-                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-red-50 text-red-700 text-left cursor-pointer"
-                  >
-                    ↺ Reiniciar jogo
-                  </button>
                 </div>
               </>
             )}
           </div>
         </div>
       </header>
-
-      {/* Relógio flutuante no celular (fora do topo) */}
-      <div className="fixed top-16 left-3 z-20 md:hidden pointer-events-auto">
-        <CelestialTimeCycle
-          gameState={gameState}
-        />
-      </div>
 
       {/* Abertura (Fase 4): lembrete da primeira fogueira até ela ser acesa.
           Pode ser dispensado com o X — o objetivo continua na aba Missões. */}
