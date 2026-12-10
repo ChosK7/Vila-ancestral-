@@ -1295,6 +1295,20 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
   }, [gameState.campfireLit]);
 
+  // 2b. Acordar (Fase 4): quando o jogador fecha a intro, quem estava
+  // desacordado (deitado) se levanta e estranha o lugar. Num save
+  // antigo os aldeões já estão de pé, então nada acontece.
+  useEffect(() => {
+    if (!gameState.introSeen) return;
+    agentsRef.current.forEach((agent) => {
+      if (agent.state !== 'sleeping') return;
+      agent.state = 'waking';
+      agent.wakeTimer = 0;
+      agent.idleSitTransition = 1;
+      if (agent.wakeBubble) agent.wakeBubble.visible = true;
+    });
+  }, [gameState.introSeen]);
+
   // 2c. Descoberta de setores (Fase 4): pedreira e argila ficam ocultas
   // até serem descobertas (nível 2 e era 3). Saves antigos não têm os
   // campos — neles os setores já existiam, então contam como descobertos.
@@ -1542,6 +1556,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       agent.rig.wheatCarry.visible = false;
       return;
     }
+
+    // Não interrompe o acordar: o 'waking' termina sozinho em 2,5 s e
+    // chama esta função no final (já com o estado trocado para 'idle').
+    if (agent.state === 'waking') return;
 
     // 1. REFEIÇÕES / DESCANSO: Somente se não for atribuição manual direta ou início de turno
     if (!forceWork) {
@@ -2090,6 +2108,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.head.position.y = 1.32 + rise * 0.03;
           if (agent.wakeTimer >= 2.5) {
             if (agent.wakeBubble) agent.wakeBubble.visible = false;
+            // Troca o estado antes de chamar, senão a guarda do
+            // 'waking' acima barraria a própria conclusão.
+            agent.state = 'idle';
             assignAgentJobBehavior(agent, agent.villager.job, false);
           }
         } else if (agent.state === 'sleeping') {
