@@ -1557,7 +1557,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       return;
     }
 
-    // Não interrompe o acordar: o 'waking' termina sozinho em 2,5 s e
+    // Não interrompe o acordar: o 'waking' termina sozinho em 4 s e
     // chama esta função no final (já com o estado trocado para 'idle').
     if (agent.state === 'waking') return;
 
@@ -2106,7 +2106,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           );
           rig.head.rotation.y = Math.sin(agent.wakeTimer * 3.5) * 0.5 * rise;
           rig.head.position.y = 1.32 + rise * 0.03;
-          if (agent.wakeTimer >= 2.5) {
+          // Dura 4 s (levantar em 1,2 s + olhar ao redor): tempo
+          // suficiente para o jogador notar o susto e o balão ❗.
+          if (agent.wakeTimer >= 4) {
             if (agent.wakeBubble) agent.wakeBubble.visible = false;
             // Troca o estado antes de chamar, senão a guarda do
             // 'waking' acima barraria a própria conclusão.
