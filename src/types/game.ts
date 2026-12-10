@@ -103,7 +103,7 @@ export interface GameEvent {
   id: string;
   title: string;
   description: string;
-  imageTheme: 'harvest' | 'wanderers' | 'scout' | 'rain' | 'locust' | 'trader';
+  imageTheme: 'harvest' | 'wanderers' | 'scout' | 'rain' | 'locust' | 'trader' | 'darkness';
   options: {
     text: string;
     effectText: string;
@@ -176,4 +176,27 @@ export interface GameState {
   completedObjectives: string[];
   /** A introdução da história já foi apresentada ao jogador. */
   introSeen: boolean;
+  /**
+   * Abertura (Fase 4): a primeira fogueira não começa pronta. O jogador
+   * precisa recolher madeira e acendê-la antes da primeira noite.
+   */
+  campfireLit: boolean;
+  /** A primeira noite já foi resolvida (evento dos olhos ou derrota). */
+  firstNightResolved?: boolean;
+  /**
+   * Cinemática da escuridão (Fase 4): quando a noite 1 chega sem fogo, a
+   * derrota não é instantânea — o breu cobre a vila, olhos vermelhos
+   * brilham na escuridão e só depois aparece a mensagem de game over.
+   * Fica no estado (e no save) para o jogador não escapar dela
+   * recarregando a página no meio da cena.
+   */
+  darknessCinematic?: boolean;
+  /** Como a vila acabou: fome (padrão) ou as trevas da primeira noite. */
+  gameOverReason?: 'starvation' | 'darkness';
+  /**
+   * Descoberta de setores (Fase 4): o mapa começa selvagem — a pedreira
+   * só aparece quando a vila chega ao nível 2, e a argila, na era 3.
+   */
+  quarryDiscovered?: boolean;
+  clayDiscovered?: boolean;
 }

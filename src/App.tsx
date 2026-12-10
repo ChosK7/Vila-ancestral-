@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { GameState, JobType, Villager } from './types/game';
-import { INITIAL_STATE, RANDOM_EVENTS } from './data/initialData';
-import { ThreeVillageScene } from './three/ThreeVillageScene';
+import { FIRST_NIGHT_EVENT, INITIAL_STATE, RANDOM_EVENTS } from './data/initialData';
+import { ThreeVillageScene, FACILITY_STORAGE_KEY } from './three/ThreeVillageScene';
 import { ExpandableResourceBar } from './components/ExpandableResourceBar';
 import { TaskAssignmentBar } from './components/TaskAssignmentBar';
 import { BuildingPanel } from './components/BuildingPanel';
@@ -13,6 +13,7 @@ import { HelpModal } from './components/HelpModal';
 import { VictoryModal } from './components/VictoryModal';
 import { IntroModal } from './components/IntroModal';
 import { StoryModal } from './components/StoryModal';
+import { DarknessCinematic } from './components/DarknessCinematic';
 import { addJournalEntry } from './game/StorySystem';
 import { audio } from './utils/audio';
 import { useGameClock } from './game/GameClock';
@@ -37,6 +38,8 @@ import {
   startBuildingConstruction,
 } from './game/BuildingSystem';
 import { advanceSimulationDay } from './game/Simulation';
+import { CAMPFIRE_WOOD_COST, canLightCampfire } from './game/OpeningSystem';
+import { checkSectorDiscovery } from './game/SectorSystem';
 import { updateVillagerWorkStatus } from './game/ScheduleSystem';
 import {
   BookOpen,
@@ -45,7 +48,6 @@ import {
   HelpCircle,
   Menu,
   Play,
-  RotateCcw,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -59,9 +61,21 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.activeEvent) {
-          const canonical = RANDOM_EVENTS.find((e) => e.id === parsed.activeEvent.id);
+          const canonical =
+            RANDOM_EVENTS.find((e) => e.id === parsed.activeEvent.id) ||
+            (parsed.activeEvent.id === FIRST_NIGHT_EVENT.id ? FIRST_NIGHT_EVENT : null);
           parsed.activeEvent = canonical || null;
         }
+        // Migração da abertura (Fase 4): saves antigos não têm campfireLit
+        // — neles a fogueira já existia acesa e a noite 1 já passou.
+        if (parsed.campfireLit === undefined) {
+          parsed.campfireLit = true;
+          parsed.firstNightResolved = true;
+        }
+        // Migração dos setores (Fase 4): saves antigos já tinham pedreira
+        // e argila à vista e funcionais — contam como descobertos.
+        if (parsed.quarryDiscovered === undefined) parsed.quarryDiscovered = true;
+        if (parsed.clayDiscovered === undefined) parsed.clayDiscovered = true;
         return parsed;
       }
     } catch (e) {
@@ -79,6 +93,9 @@ export default function App() {
   const [isStoryOpen, setIsStoryOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
+  // Abertura (Fase 4): o aviso da fogueira pode ser dispensado — o
+  // objetivo continua na aba Missões até ser concluído.
+  const [isCampfireBannerDismissed, setIsCampfireBannerDismissed] = useState(false);
 
   // Player name editing state
   const [isEditingName, setIsEditingName] = useState(false);
@@ -98,6 +115,11 @@ export default function App() {
     audio.setEnabled(gameState.soundEnabled);
   }, [gameState.soundEnabled]);
 
+  // A hora do jogo alimenta o ambiente (pássaros só de dia).
+  useEffect(() => {
+    audio.setGameHour(gameState.gameHour ?? 6.0);
+  }, [gameState.gameHour]);
+
   // Production rates calculation via ResourceSystem
   const rates = useMemo(() => calculateProductionRates(gameState), [gameState]);
 
@@ -116,6 +138,43 @@ export default function App() {
 
   // AUTOMATIC TIME CYCLE (gerenciado pelo módulo GameClock)
   useGameClock(setGameState, executeAutoDayAdvance);
+
+  // Descoberta de setores (Fase 4): a pedreira aparece no nível 2 da
+  // vila e a argila, na era 3. O pedreiro é desbloqueado junto com a
+  // pedreira; a argila libera o desbloqueio do oleiro no painel de tarefas.
+  useEffect(() => {
+    setGameState((prev) => {
+      const result = checkSectorDiscovery(prev);
+      if (result.newlyDiscovered.length === 0) return prev;
+      let next: GameState = {
+        ...prev,
+        quarryDiscovered: result.quarryDiscovered,
+        clayDiscovered: result.clayDiscovered,
+        unlockedJobs: result.unlockJobs.length
+          ? [...prev.unlockedJobs, ...result.unlockJobs]
+          : prev.unlockedJobs,
+      };
+      if (result.newlyDiscovered.includes('quarry')) {
+        next = {
+          ...next,
+          journal: addJournalEntry(
+            next,
+            '🪨 Os aldeões encontraram uma pedreira nas colinas! A pedra agora pode ser extraída — o ofício de Pedreiro foi desbloqueado.'
+          ),
+        };
+      }
+      if (result.newlyDiscovered.includes('clay')) {
+        next = {
+          ...next,
+          journal: addJournalEntry(
+            next,
+            '🧱 Com a Era 3, os aldeões encontraram campos de argila na margem do rio. O ofício de Oleiro pode ser desbloqueado.'
+          ),
+        };
+      }
+      return next;
+    });
+  }, [gameState.villageLevel, gameState.currentEra]);
 
   // Add 1 villager to a task
   const handleAddTaskVillager = (job: JobType) => {
@@ -229,8 +288,11 @@ export default function App() {
     });
   };
 
-  // Fecha a introdução da história (só aparece uma vez por save)
+  // Fecha a introdução da história (só aparece uma vez por save).
+  // É o primeiro toque do jogador, então a música de fundo e o
+  // ambiente (vento, pássaros) começam aqui.
   const handleCloseIntro = () => {
+    audio.startAmbience();
     setGameState((prev) => ({ ...prev, introSeen: true }));
   };
 
@@ -358,7 +420,9 @@ export default function App() {
     if (!gameState.activeEvent) return;
 
     // Look up canonical event to guarantee action function exists even if state had been serialized
-    const canonicalEvent = RANDOM_EVENTS.find((e) => e.id === gameState.activeEvent?.id);
+    const canonicalEvent =
+      RANDOM_EVENTS.find((e) => e.id === gameState.activeEvent?.id) ||
+      (gameState.activeEvent?.id === FIRST_NIGHT_EVENT.id ? FIRST_NIGHT_EVENT : undefined);
     const targetOption = canonicalEvent?.options[optionIndex] || gameState.activeEvent.options[optionIndex];
 
     if (targetOption && typeof targetOption.action === 'function') {
@@ -389,18 +453,64 @@ export default function App() {
     });
   };
 
-  // Reset Game
+  // Chave que força a cena 3D a remontar do zero num recomeço.
+  const [sceneKey, setSceneKey] = useState(0);
+
+  // Reinício de verdade (derrota ou vitória): limpa o save, as posições
+  // das instalações e remonta a cena 3D — as pilhas de madeira e os
+  // arbustos voltam, a câmera volta ao centro e o aviso da fogueira
+  // reaparece. O reinício antigo só trocava o estado e deixava o mapa
+  // no estado anterior (por isso "não reiniciava de fato").
+  const performFullReset = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(FACILITY_STORAGE_KEY);
+    setIsCampfireBannerDismissed(false);
+    setSelectedVillagerId(null);
+    setSceneKey((k) => k + 1);
+    setGameState(INITIAL_STATE);
+  };
+
+  // Reset Game (só a tela de vitória usa: recomeçar depois de vencer)
   const handleResetGame = () => {
     if (window.confirm('Deseja realmente recomeçar a vila com os 2 aldeões iniciais?')) {
-      localStorage.removeItem(STORAGE_KEY);
-      setGameState(INITIAL_STATE);
+      performFullReset();
     }
   };
 
   // Restart after game over (o botão da tela de derrota já é a confirmação)
   const handleRestartAfterGameOver = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setGameState(INITIAL_STATE);
+    performFullReset();
+  };
+
+  // Fim da cinemática da escuridão: só agora a derrota se confirma e a
+  // mensagem de game over aparece — o breu já cobriu tudo.
+  const handleDarknessCinematicComplete = useCallback(() => {
+    setGameState((prev) => ({
+      ...prev,
+      isGameOver: true,
+      gameOverReason: 'darkness',
+      darknessCinematic: false,
+    }));
+  }, []);
+
+  // Abertura (Fase 4): acender a primeira fogueira. Custa madeira, é
+  // instantâneo e só existe enquanto a fogueira ainda não foi acesa.
+  const handleLightCampfire = () => {
+    if (gameState.campfireLit) return;
+    if (!canLightCampfire(gameState.resources.wood)) return;
+    audio.playWood();
+    setGameState((prev) => ({
+      ...prev,
+      resources: {
+        ...prev.resources,
+        wood: prev.resources.wood - CAMPFIRE_WOOD_COST,
+      },
+      campfireLit: true,
+      journal: addJournalEntry(
+        prev,
+        '🔥 A primeira fogueira foi acesa. A chama afasta o breu — a noite não os pegará desprevenidos.'
+      ),
+    }));
   };
 
   // Real-time small deposit from 3D villager carrying goods to storehouse
@@ -435,6 +545,7 @@ export default function App() {
     <div className="h-screen w-screen overflow-hidden relative bg-[#DCE7EB] font-sans selection:bg-[#DEB887] select-none">
       {/* 1. FULLSCREEN 3D GAME VIEWPORT (Takes the whole screen edge-to-edge) */}
       <ThreeVillageScene
+        key={sceneKey}
         gameState={gameState}
         selectedVillagerId={selectedVillagerId}
         onSelectVillager={(v) => setSelectedVillagerId(v ? v.id : null)}
@@ -443,7 +554,7 @@ export default function App() {
       />
 
       {/* 2. TOP SINGLE LINE HEADER: "apenas uma linha superior com: Nome do jogador. Barra de recursos expansível ao clicar para recursos que não aparecem." */}
-      <header className="fixed top-0 left-0 right-0 z-30 h-14 bg-[#F5EAD9]/95 backdrop-blur-md border-b-3 border-[#33261D] px-3 sm:px-5 flex items-center justify-between gap-2 shadow-md">
+      <header className="fixed top-0 left-0 right-0 z-30 h-14 bg-[#F5EAD9]/95 backdrop-blur-md border-b-3 border-[#33261D] px-2 sm:px-5 flex items-center justify-between gap-1 shadow-md">
         {/* Left: Player Name & Season */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Player Name (Clickable / Editable) */}
@@ -473,17 +584,17 @@ export default function App() {
             </form>
           ) : gameState.playerNameLocked ? (
             <div
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
+              className="flex items-center gap-1.5 px-1.5 sm:px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
               title="O nome da vila só pode ser alterado uma vez"
             >
               <span className="text-sm">👑</span>
-              <div className="text-left">
+              <div className="text-left min-w-0">
                 <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block leading-none">
                   Jogador
                 </span>
                 <span className="font-display font-black text-xs sm:text-sm text-[#2C241E] leading-tight flex items-center gap-1">
-                  {gameState.playerName || 'Líder Tribal'}
-                  <span className="text-[10px]" title="Nome travado">🔒</span>
+                  <span className="max-w-[88px] sm:max-w-none truncate">{gameState.playerName || 'Líder Tribal'}</span>
+                  <span className="text-[10px] hidden sm:inline" title="Nome travado">🔒</span>
                 </span>
               </div>
             </div>
@@ -493,17 +604,17 @@ export default function App() {
                 setTempPlayerName(gameState.playerName || 'Líder Tribal');
                 setIsEditingName(true);
               }}
-              className="group flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] hover:bg-[#EFE4CE] transition-all cursor-pointer shadow-2xs"
+              className="group flex items-center gap-1.5 px-1.5 sm:px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] hover:bg-[#EFE4CE] transition-all cursor-pointer shadow-2xs"
               title="Clique para editar o Nome do Jogador (só pode ser alterado uma vez)"
             >
               <span className="text-sm">👑</span>
-              <div className="text-left">
+              <div className="text-left min-w-0">
                 <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block leading-none">
                   Jogador
                 </span>
                 <span className="font-display font-black text-xs sm:text-sm text-[#2C241E] leading-tight flex items-center gap-1">
-                  {gameState.playerName || 'Líder Tribal'}
-                  <Edit2 size={10} className="text-stone-400 group-hover:text-stone-700" />
+                  <span className="max-w-[88px] sm:max-w-none truncate">{gameState.playerName || 'Líder Tribal'}</span>
+                  <Edit2 size={10} className="text-stone-400 group-hover:text-stone-700 hidden sm:inline" />
                 </span>
               </div>
             </button>
@@ -540,7 +651,7 @@ export default function App() {
               audio.playWood();
               setIsBuildingDrawerOpen(!isBuildingDrawerOpen);
             }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs hidden sm:flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs hidden md:flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
               isBuildingDrawerOpen
                 ? 'bg-[#33261D] text-white border-[#33261D]'
                 : 'bg-[#FFFDF9] text-stone-900 border-[#33261D] hover:bg-[#EBDDC8]'
@@ -557,7 +668,7 @@ export default function App() {
               audio.playWood();
               setIsTechTreeOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden sm:flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden md:flex items-center gap-1.5 shadow-xs cursor-pointer"
             title="Pesquisas tecnológicas"
           >
             <BookOpen size={14} />
@@ -570,22 +681,29 @@ export default function App() {
               audio.playWood();
               setIsStoryOpen(true);
             }}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden sm:flex items-center gap-1.5 shadow-xs cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all hidden md:flex items-center gap-1.5 shadow-xs cursor-pointer"
             title="História, objetivos e crônica da vila"
           >
             <span className="text-sm">📖</span>
             <span className="hidden sm:inline">História</span>
           </button>
 
-          {/* Relógio no topo só no desktop: no celular ele vira um indicador
-              flutuante sobre a cena, para o cabeçalho caber na tela */}
+          {/* Relógio integrado à barra superior: compacto no celular
+              (só ícone + hora) e completo no desktop. Não há mais relógio
+              flutuante sobre a cena — ele cobria os outros menus. */}
+          <div className="md:hidden">
+            <CelestialTimeCycle gameState={gameState} compact />
+          </div>
           <div className="hidden md:block">
             <CelestialTimeCycle
               gameState={gameState}
               />
           </div>
 
-          {/* Sound / Help / Reset — só no desktop, no celular vão para o menu ⋯ */}
+          {/* Som / Ajuda — só no desktop, no celular vão para o menu ⋯.
+              Não há botão de reiniciar no jogo: ele facilitava demais e o
+              reinício antigo nem era completo. Recomeçar só existe depois
+              de derrota ou vitória, e agora é um reinício de verdade. */}
           <div className="hidden md:flex items-center gap-1.5">
             <button
               onClick={handleToggleSound}
@@ -602,17 +720,9 @@ export default function App() {
             >
               <HelpCircle size={14} />
             </button>
-
-            <button
-              onClick={handleResetGame}
-              className="p-1.5 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-red-50 hover:text-red-700 transition-colors"
-              title="Reiniciar Jogo"
-            >
-              <RotateCcw size={14} />
-            </button>
           </div>
 
-          {/* Menu ⋯ do celular: Construir, Pesquisas, História, Som, Ajuda, Reiniciar */}
+          {/* Menu ⋯ do celular: Construir, Pesquisas, História, Som, Ajuda */}
           <div className="relative md:hidden">
             <button
               onClick={() => {
@@ -666,12 +776,6 @@ export default function App() {
                   >
                     ❓ Ajuda
                   </button>
-                  <button
-                    onClick={() => { setIsMobileMenuOpen(false); handleResetGame(); }}
-                    className="px-3 py-2 text-xs font-bold rounded-lg hover:bg-red-50 text-red-700 text-left cursor-pointer"
-                  >
-                    ↺ Reiniciar jogo
-                  </button>
                 </div>
               </>
             )}
@@ -679,12 +783,37 @@ export default function App() {
         </div>
       </header>
 
-      {/* Relógio flutuante no celular (fora do topo) */}
-      <div className="fixed top-16 left-3 z-20 md:hidden pointer-events-auto">
-        <CelestialTimeCycle
-          gameState={gameState}
-        />
-      </div>
+      {/* Abertura (Fase 4): lembrete da primeira fogueira até ela ser acesa.
+          Pode ser dispensado com o X — o objetivo continua na aba Missões. */}
+      {!gameState.campfireLit && !gameState.isGameOver && !isCampfireBannerDismissed && (
+        <div className="fixed left-1/2 -translate-x-1/2 z-30 top-[7.5rem] md:top-16 w-[calc(100vw-1.5rem)] max-w-md pointer-events-auto">
+          <div className="relative bg-[#2B1A12]/95 border-2 border-amber-500/70 rounded-2xl shadow-2xl px-4 py-3 text-center">
+            <button
+              onClick={() => setIsCampfireBannerDismissed(true)}
+              aria-label="Dispensar aviso (o objetivo continua em Missões)"
+              title="Dispensar aviso (o objetivo continua em Missões)"
+              className="absolute top-1.5 right-1.5 p-1 rounded-md text-amber-200/70 hover:text-amber-100 hover:bg-white/10 cursor-pointer"
+            >
+              ✕
+            </button>
+            <p className="text-amber-200 font-display font-black text-sm leading-tight pr-5">
+              🔥 A noite cai às 21:30 — acenda a fogueira!
+            </p>
+            <p className="text-amber-100/80 text-xs mt-1">
+              Madeira recolhida: {gameState.resources.wood}/{CAMPFIRE_WOOD_COST}. Toque
+              numa pilha de madeira ou num arbusto para mandar um aldeão recolher,
+              e acenda o fogo antes que escureça.
+            </p>
+            <button
+              onClick={handleLightCampfire}
+              disabled={!canLightCampfire(gameState.resources.wood)}
+              className="mt-2 px-5 py-2 rounded-xl bg-amber-500 text-[#2B1A12] font-bold text-sm hover:bg-amber-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Acender Fogueira ({CAMPFIRE_WOOD_COST} madeiras)
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 3. BOTTOM FLOATING DOCK: Expandable Task Assignment Bar */}
       <div className="fixed bottom-3 left-3 right-3 sm:left-6 sm:right-6 z-20 pointer-events-none">
@@ -699,6 +828,7 @@ export default function App() {
           onRecruitVillager={handleRecruitVillager}
           onUnlockJob={handleUnlockJob}
           onClaimMissionReward={handleClaimMissionReward}
+          onLightCampfire={handleLightCampfire}
           rates={rates}
         />
       </div>
@@ -773,20 +903,50 @@ export default function App() {
         villagersCount={gameState.villagers.length}
       />
 
+      {gameState.darknessCinematic && !gameState.isGameOver && (
+        <DarknessCinematic onComplete={handleDarknessCinematicComplete} />
+      )}
+
       {gameState.isGameOver && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+            gameState.gameOverReason === 'darkness'
+              ? 'bg-black'
+              : 'bg-black/70 backdrop-blur-sm'
+          }`}
+        >
           <div className="w-full max-w-md bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl px-6 py-8 text-center">
-            <div className="text-5xl mb-3">💀</div>
+            <div className="text-5xl mb-3">
+              {gameState.gameOverReason === 'darkness' ? '🌑' : '💀'}
+            </div>
             <h2 className="font-display font-extrabold text-2xl text-[#2B241E]">
-              A vila não resistiu
+              {gameState.gameOverReason === 'darkness'
+                ? 'A escuridão os tragou'
+                : 'A vila não resistiu'}
             </h2>
-            <p className="text-sm text-stone-600 font-medium mt-2">
-              Todos os aldeões morreram de fome. A fogueira se apagou no ano{' '}
-              {gameState.year}, dia {gameState.turn}.
-            </p>
-            <p className="text-xs text-stone-500 mt-2">
-              Dica: mantenha agricultores trabalhando e estoque de trigo antes do inverno.
-            </p>
+            {gameState.gameOverReason === 'darkness' ? (
+              <>
+                <p className="text-sm text-stone-600 font-medium mt-2">
+                  Sem o fogo, as trevas se adensaram e se aproximaram de Enki e
+                  Inanna na primeira noite. Não foram lobos — algo desconhecido se
+                  moveu dentro do breu e os dois se foram.
+                </p>
+                <p className="text-xs text-stone-500 mt-2">
+                  Dica: recolha madeira durante o dia 1 e acenda a fogueira antes
+                  das 21:30. O fogo é o que mantém o breu afastado.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-stone-600 font-medium mt-2">
+                  Todos os aldeões morreram de fome. A fogueira se apagou no ano{' '}
+                  {gameState.year}, dia {gameState.turn}.
+                </p>
+                <p className="text-xs text-stone-500 mt-2">
+                  Dica: mantenha agricultores trabalhando e estoque de trigo antes do inverno.
+                </p>
+              </>
+            )}
             <button
               onClick={handleRestartAfterGameOver}
               className="mt-6 px-6 py-3 rounded-2xl bg-[#33261D] text-white font-bold text-sm hover:bg-[#4A3A2C] transition-colors"
