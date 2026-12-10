@@ -82,16 +82,23 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingPreset> = {
     moonOpacity: 0.0,
   },
   sunset: {
-    // Pôr do sol terracota (o laranja vivo virou ocre/terracota)
-    skyColor: new THREE.Color(0xe0915f),
-    fogColor: new THREE.Color(0xe8a06e),
-    fogDensity: 0.024,
-    ambientColor: new THREE.Color(0xf2c078),
-    ambientIntensity: 0.65,
-    sunColor: new THREE.Color(0xd97742),
-    sunIntensity: 1.35,
+    // Pôr do sol suave: o terracota saturado lavava a cena inteira de
+    // laranja (névoa + céu + sol todos laranja) e apagava as cores
+    // distintas da paleta — no vídeo do Carlos, às 17:48, tudo virou
+    // um banho laranja monocromático, nada parecido com as referências,
+    // que mantêm céu claro e cores distintas mesmo na luz quente.
+    // Agora o céu é pêssego pálido, a névoa é creme claro e menos
+    // densa, e o sol é dourado suave: o calor do entardecer fica, mas
+    // o trigo, a sálvia, as túnicas e o céu continuam distinguíveis.
+    skyColor: new THREE.Color(0xe9c9a0),
+    fogColor: new THREE.Color(0xe8d3b8),
+    fogDensity: 0.018,
+    ambientColor: new THREE.Color(0xf5e0b8),
+    ambientIntensity: 0.7,
+    sunColor: new THREE.Color(0xe8b878),
+    sunIntensity: 1.15,
     sunPos: new THREE.Vector3(26, 11, -12),
-    groundColor: new THREE.Color(0xd9a26c),
+    groundColor: new THREE.Color(0xd9c49a),
     campfireLightIntensity: 2.2,
     starsOpacity: 0.25,
     moonOpacity: 0.35,
