@@ -43,15 +43,18 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
     ? Math.round(villagers.reduce((acc, v) => acc + v.morale, 0) / villagers.length)
     : 80;
 
+  // O painel expandido se ancora no cabeçalho (fixed, largura da tela) e
+  // não no botão: antes ele se centralizava no botão e ficava cortado
+  // na direita do celular.
   return (
-    <div className="relative">
+    <div>
       {/* Compact Trigger Button (Shown in the top header) */}
       <button
         onClick={() => {
           audio.playWood();
           onToggleExpand();
         }}
-        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-xs cursor-pointer ${
+        className={`flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-xs cursor-pointer ${
           isExpanded
             ? 'bg-[#33261D] text-[#FFFBF5]'
             : 'bg-[#FFFDF9]/95 text-stone-900 hover:bg-[#F5EAD9]'
@@ -67,19 +70,29 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           <span>🪵</span>
           <strong className="font-mono">{Math.floor(resources.wood)}</strong>
         </span>
-        <span className="text-stone-300">·</span>
-        <span className="flex items-center gap-1">
-          <span>🪨</span>
-          <strong className="font-mono">{Math.floor(resources.stone)}</strong>
+        {/* No celular a barra mostra só comida e madeira — pedra e
+            aldeões/capacidade ficam no painel expandido. Sem isso o
+            cabeçalho não cabe em 360 px e o relógio e o menu ⋯ cortam. */}
+        <span className="hidden sm:flex items-center gap-1.5">
+          <span className="text-stone-300">·</span>
+          <span className="flex items-center gap-1">
+            <span>🪨</span>
+            <strong className="font-mono">{Math.floor(resources.stone)}</strong>
+          </span>
         </span>
-        <span className="text-stone-300">·</span>
-        <span className="flex items-center gap-1">
-          <Users size={12} className="text-amber-800" />
-          <strong className="font-mono">{villagers.length}/{housingCap}</strong>
+        <span className="hidden sm:flex items-center gap-1.5">
+          <span className="text-stone-300">·</span>
+          <span className="flex items-center gap-1">
+            <Users size={12} className="text-amber-800" />
+            <strong className="font-mono">{villagers.length}/{housingCap}</strong>
+          </span>
         </span>
 
-        <span className="ml-1 text-[11px] font-hand font-extrabold text-[#78350F] flex items-center gap-0.5 bg-[#FAF3E7] px-1.5 py-0.5 rounded-md border border-stone-300">
+        <span className="ml-1 text-[11px] font-hand font-extrabold text-[#78350F] hidden sm:flex items-center gap-0.5 bg-[#FAF3E7] px-1.5 py-0.5 rounded-md border border-stone-300">
           <span>Recursos</span>
+          {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </span>
+        <span className="sm:hidden text-[#78350F]">
           {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </span>
       </button>
@@ -113,11 +126,11 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2.5">
             {/* 1. Trigo / Alimento */}
             <div className={`p-2.5 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] flex flex-col justify-between ${
-              resources.food <= 5 ? 'ring-2 ring-red-500 bg-red-50/70' : ''
+              resources.food <= 5 ? 'ring-2 ring-[#B0563A] bg-[#F6E3D8]/70' : ''
             }`}>
               <div className="flex items-center justify-between text-xs font-bold text-stone-700">
                 <span className="flex items-center gap-1">🌾 Trigo / Alimento</span>
-                <span className={`text-[11px] font-bold ${rates.foodNet >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                <span className={`text-[11px] font-bold ${rates.foodNet >= 0 ? 'text-[#55684A]' : 'text-[#A84A32]'}`}>
                   {rates.foodNet >= 0 ? `+${rates.foodNet}` : rates.foodNet}/turno
                 </span>
               </div>
@@ -128,10 +141,10 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
                 <span className="text-xs text-stone-400 font-medium">/{maxStorage.food} máx</span>
               </div>
               <div className="text-[10px] text-stone-500 leading-tight">
-                Colheita: <strong className="text-emerald-700">+{rates.foodProduced}</strong> · Consumo: <strong className="text-red-600">-{rates.foodConsumed} 🌾</strong> pelos aldeões
+                Colheita: <strong className="text-[#55684A]">+{rates.foodProduced}</strong> · Consumo: <strong className="text-[#A84A32]">-{rates.foodConsumed} 🌾</strong> pelos aldeões
               </div>
               {resources.food <= 5 && (
-                <span className="text-[9px] font-bold text-red-600 animate-pulse mt-0.5 flex items-center gap-1">
+                <span className="text-[9px] font-bold text-[#A84A32] animate-pulse mt-0.5 flex items-center gap-1">
                   <AlertTriangle size={10} /> Risco de Fome! Aldeões perdem vida.
                 </span>
               )}
@@ -141,7 +154,7 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
             <div className="p-2.5 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] flex flex-col justify-between">
               <div className="flex items-center justify-between text-xs font-bold text-stone-700">
                 <span className="flex items-center gap-1">🪵 Madeira</span>
-                <span className="text-[11px] font-bold text-emerald-700">
+                <span className="text-[11px] font-bold text-[#55684A]">
                   +{rates.wood - (gameState.woodConsumedPerTurn || 1)}/turno
                 </span>
               </div>
@@ -160,7 +173,7 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
             <div className="p-2.5 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] flex flex-col justify-between">
               <div className="flex items-center justify-between text-xs font-bold text-stone-700">
                 <span className="flex items-center gap-1">🪨 Pedra</span>
-                <span className="text-[11px] font-bold text-emerald-700">+{rates.stone}/turno</span>
+                <span className="text-[11px] font-bold text-[#55684A]">+{rates.stone}/turno</span>
               </div>
               <div className="flex items-baseline justify-between my-1">
                 <span className="font-display font-black text-lg text-stone-900">
@@ -174,10 +187,10 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
             </div>
 
             {/* 4. Argila (Recurso que não aparece no resumo compacto!) */}
-            <div className="p-2.5 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] flex flex-col justify-between ring-1 ring-amber-400">
+            <div className="p-2.5 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] flex flex-col justify-between ring-1 ring-[#D4A843]">
               <div className="flex items-center justify-between text-xs font-bold text-stone-700">
                 <span className="flex items-center gap-1">🧱 Argila</span>
-                <span className="text-[11px] font-bold text-emerald-700">+{rates.clay}/turno</span>
+                <span className="text-[11px] font-bold text-[#55684A]">+{rates.clay}/turno</span>
               </div>
               <div className="flex items-baseline justify-between my-1">
                 <span className="font-display font-black text-lg text-stone-900">
@@ -191,18 +204,18 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
             </div>
 
             {/* 5. Conhecimento / Saber (Recurso oculto no resumo!) */}
-            <div className="p-2.5 rounded-xl border-2 border-[#33261D] bg-[#FAF5FF] flex flex-col justify-between ring-1 ring-purple-300">
-              <div className="flex items-center justify-between text-xs font-bold text-purple-900">
+            <div className="p-2.5 rounded-xl border-2 border-[#33261D] bg-[#EDF2F4] flex flex-col justify-between ring-1 ring-[#B9C9D2]">
+              <div className="flex items-center justify-between text-xs font-bold text-[#3D4A52]">
                 <span className="flex items-center gap-1">📜 Saber Ancestral</span>
-                <span className="text-[11px] font-bold text-purple-700">+{rates.knowledge}/turno</span>
+                <span className="text-[11px] font-bold text-[#5A6B78]">+{rates.knowledge}/turno</span>
               </div>
               <div className="flex items-baseline justify-between my-1">
-                <span className="font-display font-black text-lg text-purple-900">
+                <span className="font-display font-black text-lg text-[#3D4A52]">
                   {Math.floor(resources.knowledge)}
                 </span>
-                <span className="text-xs text-purple-400 font-medium">pontos</span>
+                <span className="text-xs text-[#9AB0BC] font-medium">pontos</span>
               </div>
-              <div className="text-[10px] text-purple-600">
+              <div className="text-[10px] text-[#7A9BA8]">
                 Gerado por Anciãos para pesquisas
               </div>
             </div>
@@ -253,7 +266,7 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
                 <span className="flex items-center gap-1">
                   <Heart size={12} className="text-rose-600" /> Moral Geral
                 </span>
-                <span className="text-[11px] font-bold text-emerald-700">
+                <span className="text-[11px] font-bold text-[#55684A]">
                   {avgMorale >= 75 ? '+15% bônus' : avgMorale <= 40 ? '-20% rendimento' : 'Normal'}
                 </span>
               </div>

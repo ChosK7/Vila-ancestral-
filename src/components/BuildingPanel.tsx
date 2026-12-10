@@ -49,7 +49,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
   return (
     <div className="bg-[#FFFDF9] border-3 border-[#33261D] rounded-2xl p-4 shadow-md flex flex-col gap-4">
       {/* Header & Tabs */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b-2 border-[#33261D]/15 pb-3">
+      <div className="flex flex-col items-start justify-between gap-3 border-b-2 border-[#33261D]/15 pb-3">
         <div>
           <div className="flex items-center gap-2">
             <h2 className="font-display font-extrabold text-lg text-[#2B241E]">
@@ -110,7 +110,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
       </div>
 
       {/* Buildings Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[380px] overflow-y-auto pr-1">
+      <div className="grid grid-cols-1 gap-3">
         {filteredBuildings.map((building) => {
           const unlocked = isUnlocked(building);
           const affordable = canAfford(building);
@@ -124,9 +124,9 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
                 !unlocked
                   ? 'bg-stone-100/70 border-stone-300 opacity-60'
                   : inProgress
-                  ? 'bg-amber-50/70 border-amber-500 shadow-sm'
+                  ? 'bg-amber-50/70 border-[#C9A227] shadow-sm'
                   : maxed
-                  ? 'bg-emerald-50/50 border-emerald-300'
+                  ? 'bg-[#EEF0E8]/50 border-[#A9B89A]'
                   : 'bg-[#FFFDF9] border-[#33261D]/40 hover:border-[#33261D] shadow-xs'
               }`}
             >
@@ -151,12 +151,12 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
                   </div>
 
                   {maxed && (
-                    <span className="flex items-center gap-0.5 text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-300">
+                    <span className="flex items-center gap-0.5 text-[10px] font-bold text-[#46543C] bg-[#E7EADF] px-1.5 py-0.5 rounded border border-[#A9B89A]">
                       <CheckCircle2 size={11} /> Limite
                     </span>
                   )}
                   {inProgress && (
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300 animate-pulse">
+                    <span className="flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-[#E0C078] animate-pulse">
                       <Clock size={11} /> {building.constructionTurnsLeft} turno(s)
                     </span>
                   )}
@@ -174,7 +174,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
                 {/* Benefits */}
                 <div className="bg-[#F8EFE2] rounded-lg p-1.5 border border-[#33261D]/20 mb-2.5">
                   <span className="text-[11px] font-bold text-amber-900 flex items-center gap-1">
-                    <Sparkles size={12} className="text-amber-600 shrink-0" />
+                    <Sparkles size={12} className="text-[#A87B1F] shrink-0" />
                     {building.benefitsDescription}
                   </span>
                 </div>
@@ -186,22 +186,22 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-stone-600">
                   <span className="text-stone-400 font-normal">Custo:</span>
                   {building.cost.wood && (
-                    <span className={resources.wood >= building.cost.wood ? 'text-stone-800 font-bold' : 'text-red-600 font-bold'}>
+                    <span className={resources.wood >= building.cost.wood ? 'text-stone-800 font-bold' : 'text-[#A84A32] font-bold'}>
                       🪵 {building.cost.wood}
                     </span>
                   )}
                   {building.cost.stone && (
-                    <span className={resources.stone >= building.cost.stone ? 'text-stone-800 font-bold' : 'text-red-600 font-bold'}>
+                    <span className={resources.stone >= building.cost.stone ? 'text-stone-800 font-bold' : 'text-[#A84A32] font-bold'}>
                       𫭢 {building.cost.stone}
                     </span>
                   )}
                   {building.cost.clay && (
-                    <span className={resources.clay >= building.cost.clay ? 'text-stone-800 font-bold' : 'text-red-600 font-bold'}>
+                    <span className={resources.clay >= building.cost.clay ? 'text-stone-800 font-bold' : 'text-[#A84A32] font-bold'}>
                       🧱 {building.cost.clay}
                     </span>
                   )}
                   {building.cost.knowledge && (
-                    <span className={resources.knowledge >= building.cost.knowledge ? 'text-purple-800 font-bold' : 'text-red-600 font-bold'}>
+                    <span className={resources.knowledge >= building.cost.knowledge ? 'text-[#4A5A66] font-bold' : 'text-[#A84A32] font-bold'}>
                       📜 {building.cost.knowledge}
                     </span>
                   )}
@@ -217,7 +217,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
                     disabled={!affordable || inProgress}
                     className={`w-full py-1.5 px-3 rounded-lg border-2 font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs ${
                       inProgress
-                        ? 'bg-amber-100 border-amber-400 text-amber-800 cursor-wait'
+                        ? 'bg-amber-100 border-[#D4A843] text-amber-800 cursor-wait'
                         : affordable
                         ? 'bg-[#E5B84B] border-[#33261D] text-[#2C241E] hover:bg-[#D9A036] hover:scale-[1.01] cursor-pointer'
                         : 'bg-stone-200 border-stone-300 text-stone-400 cursor-not-allowed'

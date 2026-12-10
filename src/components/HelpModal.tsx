@@ -1,35 +1,44 @@
 import React from 'react';
-import { X, BookOpen, Users, Hammer, Shield, Sparkles } from 'lucide-react';
+import { X, BookOpen, Users, Hammer, Shield, Sparkles, ChevronLeft } from 'lucide-react';
 
 interface HelpModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onBack?: () => void;
 }
 
-export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
+export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, onBack }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-full max-w-2xl bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-in fade-in">
+      <div className="relative w-[94vw] max-w-md h-full bg-[#FAF3E7] border-l-4 border-[#33261D] shadow-2xl overflow-hidden flex flex-col animate-in slide-in-from-right">
         {/* Header */}
-        <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <BookOpen className="text-stone-800" size={22} />
+        <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-4 py-3 flex flex-wrap items-center gap-2">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="flex items-center gap-0.5 px-2 py-1 rounded-lg border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-[#EFE4CE] text-xs font-bold text-stone-800 transition-colors cursor-pointer"
+            >
+              <ChevronLeft size={14} /> Menu
+            </button>
+          )}
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <BookOpen className="text-stone-800 shrink-0" size={22} />
             <h3 className="font-display font-extrabold text-lg text-[#2B241E]">
               Guia da Vila Ancestral
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-stone-200"
+            className="p-1 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-stone-200 shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-4 text-xs text-stone-700 leading-relaxed font-normal">
+        <div className="p-4 overflow-y-auto space-y-4 text-xs text-stone-700 leading-relaxed font-normal flex-1">
           <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
             <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
               🌾 1. O Ciclo dos Turnos e a Alimentação
@@ -58,7 +67,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
 
           <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
             <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
-              <Sparkles size={16} className="text-purple-700" /> 3. Árvore Tecnológica & Evolução das Eras
+              <Sparkles size={16} className="text-[#5A6B78]" /> 3. Árvore Tecnológica & Evolução das Eras
             </h4>
             <p>
               Designe aldeões como <strong>Anciãos</strong> para acumular pontos de Saber. Com eles, você desbloqueia:
@@ -79,10 +88,19 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
               Lobos e saqueadores podem tentar pilhar seus celeiros. Mantenha <strong>Guardas</strong> com lanças e construa <strong>Muralhas de Pedra</strong> para garantir a segurança da comunidade.
             </p>
           </div>
+
+          <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
+            <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
+              🏗️ 5. Reorganizar a Vila
+            </h4>
+            <p>
+              <strong>Segure o dedo</strong> numa instalação (campo de trigo, bosque, pedreira, argila...) para entrar no modo mover com ela selecionada, e toque no solo para reposicioná-la. Toque em <strong>Concluir</strong> para sair do modo mover.
+            </p>
+          </div>
         </div>
 
         {/* Footer */}
-        <div className="bg-[#EFE4CE] border-t-2 border-[#33261D] px-6 py-3 flex justify-end">
+        <div className="bg-[#EFE4CE] border-t-2 border-[#33261D] px-4 py-3 flex justify-end">
           <button
             onClick={onClose}
             className="px-5 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#E5B84B] font-bold text-xs text-[#2C241E] hover:bg-[#D9A036]"

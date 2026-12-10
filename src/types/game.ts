@@ -103,7 +103,7 @@ export interface GameEvent {
   id: string;
   title: string;
   description: string;
-  imageTheme: 'harvest' | 'wanderers' | 'scout' | 'rain' | 'locust' | 'trader';
+  imageTheme: 'harvest' | 'wanderers' | 'scout' | 'rain' | 'locust' | 'trader' | 'darkness';
   options: {
     text: string;
     effectText: string;
@@ -112,6 +112,14 @@ export interface GameEvent {
 }
 
 export type Season = 'Primavera' | 'Verão' | 'Outono' | 'Inverno';
+
+export interface JournalEntry {
+  id: string;
+  turn: number;
+  year: number;
+  season: Season;
+  text: string;
+}
 
 export interface TurnReport {
   turn: number;
@@ -130,6 +138,8 @@ export interface TurnReport {
 
 export interface GameState {
   playerName?: string;
+  // Nome da vila só pode ser alterado uma vez por save (Fase 3).
+  playerNameLocked?: boolean;
   autoAssignIdle?: boolean;
   gameHour: number; // 0.0 to 24.0 (continuous time of day)
   isTimePaused?: boolean;
@@ -160,4 +170,33 @@ export interface GameState {
   soundEnabled: boolean;
   gameWon: boolean;
   zigguratStagesCompleted: number;
+  /** Crônica da jornada: entradas em ordem cronológica. */
+  journal: JournalEntry[];
+  /** Objetivos de era já cumpridos (ids de ERA_OBJECTIVES). */
+  completedObjectives: string[];
+  /** A introdução da história já foi apresentada ao jogador. */
+  introSeen: boolean;
+  /**
+   * Abertura (Fase 4): a primeira fogueira não começa pronta. O jogador
+   * precisa recolher madeira e acendê-la antes da primeira noite.
+   */
+  campfireLit: boolean;
+  /** A primeira noite já foi resolvida (evento dos olhos ou derrota). */
+  firstNightResolved?: boolean;
+  /**
+   * Cinemática da escuridão (Fase 4): quando a noite 1 chega sem fogo, a
+   * derrota não é instantânea — o breu cobre a vila, olhos vermelhos
+   * brilham na escuridão e só depois aparece a mensagem de game over.
+   * Fica no estado (e no save) para o jogador não escapar dela
+   * recarregando a página no meio da cena.
+   */
+  darknessCinematic?: boolean;
+  /** Como a vila acabou: fome (padrão) ou as trevas da primeira noite. */
+  gameOverReason?: 'starvation' | 'darkness';
+  /**
+   * Descoberta de setores (Fase 4): o mapa começa selvagem — a pedreira
+   * só aparece quando a vila chega ao nível 2, e a argila, na era 3.
+   */
+  quarryDiscovered?: boolean;
+  clayDiscovered?: boolean;
 }

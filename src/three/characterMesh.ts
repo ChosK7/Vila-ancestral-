@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Villager } from '../types/game';
+import { EARTH, addInkOutline, toon } from './style';
 
 export interface CharacterRig {
   root: THREE.Group;
@@ -19,31 +20,26 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   const root = new THREE.Group();
   root.name = `character-${villager.id}`;
 
-  // Materials
-  const skinMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.3,
-    metalness: 0.05,
-  });
+  // Materials — ilustração plana: toon em cores de terra, cabeça
+  // redonda clara como nas referências (olhos pretos, túnica de terra).
+  const skinMaterial = toon(EARTH.skin);
 
   const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x111111 });
   const hairColor = villager.hairStyle === 'elder' ? 0x9ca3af : 0x221f1d;
-  const hairMaterial = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.9 });
+  const hairMaterial = toon(hairColor);
 
   const tunicColor = new THREE.Color(villager.tunicColor || '#8C5A32');
-  const tunicMaterial = new THREE.MeshStandardMaterial({
-    color: tunicColor,
-    roughness: 0.6,
-  });
+  const tunicMaterial = toon(tunicColor.getHex());
 
-  const beltMaterial = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.8 });
-  const limbMaterial = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.5 });
+  const beltMaterial = toon(0x3e2723);
+  const limbMaterial = toon(0x1e1b18);
 
   // 1. Head (Smooth white sphere)
   const headGeo = new THREE.SphereGeometry(0.32, 24, 24);
   const head = new THREE.Mesh(headGeo, skinMaterial);
   head.position.y = 1.35;
   head.castShadow = true;
+  addInkOutline(head, 1.05);
   root.add(head);
 
   // Eyes (Two black dots on front face)
@@ -107,6 +103,7 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   const body = new THREE.Mesh(bodyGeo, tunicMaterial);
   body.position.y = 0.85;
   body.castShadow = true;
+  addInkOutline(body, 1.025);
   root.add(body);
 
   // Belt
@@ -186,7 +183,7 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   mealBowl.visible = false;
 
   const bowlGeo = new THREE.CylinderGeometry(0.12, 0.08, 0.09, 12);
-  const bowlMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.85 }); // rustic terracotta bowl
+  const bowlMat = toon(0x9a3412); // rustic terracotta bowl
   const bowlMesh = new THREE.Mesh(bowlGeo, bowlMat);
   mealBowl.add(bowlMesh);
 
@@ -200,7 +197,7 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
 
   // Small spoon/bread
   const spoonGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.15, 6);
-  const spoonMat = new THREE.MeshStandardMaterial({ color: 0xd97706 });
+  const spoonMat = toon(0xd97706);
   const spoonMesh = new THREE.Mesh(spoonGeo, spoonMat);
   spoonMesh.rotation.z = Math.PI / 4;
   spoonMesh.position.set(0.06, 0.05, 0);
@@ -214,14 +211,14 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   wheatCarry.visible = false;
 
   const wheatSheafGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.7, 12);
-  const wheatMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.8 });
+  const wheatMat = toon(EARTH.wheat);
   const wheatSheaf = new THREE.Mesh(wheatSheafGeo, wheatMat);
   wheatSheaf.rotation.x = Math.PI / 4;
   wheatCarry.add(wheatSheaf);
 
   // Twine rope around sheaf
   const twineGeo = new THREE.TorusGeometry(0.2, 0.03, 8, 16);
-  const twineMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+  const twineMat = toon(0x78350f);
   const twine = new THREE.Mesh(twineGeo, twineMat);
   twine.rotation.x = Math.PI / 4;
   wheatCarry.add(twine);
@@ -264,9 +261,9 @@ export function setupToolForJob(toolSlot: THREE.Group, job: string) {
     toolSlot.remove(toolSlot.children[0]);
   }
 
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 });
-  const clayMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.8 });
+  const woodMat = toon(EARTH.wood);
+  const stoneMat = toon(EARTH.stoneDark);
+  const clayMat = toon(EARTH.terracotta);
 
   if (job === 'farmer') {
     // Curved Sickle

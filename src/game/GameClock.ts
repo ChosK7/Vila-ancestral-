@@ -9,6 +9,9 @@ import React, { useEffect } from 'react';
 import { GameState } from '../types/game';
 import { processMealConsumption } from './ResourceSystem';
 import { updateVillagerWorkStatus } from './ScheduleSystem';
+import { resolveFirstNight } from './OpeningSystem';
+import { FIRST_NIGHT_EVENT } from '../data/initialData';
+import { addJournalEntry } from './StorySystem';
 import { audio } from '../utils/audio';
 
 export const REAL_DAY_DURATION_SECONDS = 900;
@@ -95,6 +98,11 @@ export function processGameTimeTick(
 ): GameState {
   if (prev.isGameOver || prev.isTimePaused) return prev;
 
+  // Abertura (Fase 4): o relógio fica parado enquanto a introdução está
+  // aberta — o jogador não perde o tempo da tarde lendo a história.
+  // O tempo só anda depois que ele fecha a introdução e começa a jogar.
+  if (!prev.introSeen) return prev;
+
   const currentHour = prev.gameHour ?? 6.0;
   const { nextHour, wrapped, remainingHour } = advanceGameHour(currentHour);
 
@@ -124,7 +132,7 @@ export function processGameTimeTick(
   // Atualiza estado de trabalho individual de cada aldeão com base na hora e expediente
   updatedVillagers = updateVillagerWorkStatus(updatedVillagers, nextHour);
 
-  return {
+  const baseState: GameState = {
     ...prev,
     gameHour: nextHour,
     resources: {
@@ -133,6 +141,46 @@ export function processGameTimeTick(
     },
     villagers: updatedVillagers,
   };
+
+  // Abertura (Fase 4): a primeira noite resolve-se uma única vez, quando o
+  // relógio entra no descanso do dia 1 (21:30). Saves antigos não têm o
+  // campo campfireLit — neles a fogueira já existia, então conta como acesa.
+  const firstNight = resolveFirstNight({
+    turn: prev.turn,
+    gameHour: nextHour,
+    campfireLit: prev.campfireLit ?? true,
+    firstNightResolved: prev.firstNightResolved,
+  });
+
+  if (firstNight === 'darkness-gameover') {
+    // A derrota não é instantânea: começa a cinemática da escuridão
+    // (o breu cobre a vila e olhos vermelhos brilham) e só depois dela
+    // o jogo marca o game over. O relógio continua andando por trás da
+    // cena, mas a primeira noite já está resolvida e não dispara de novo.
+    return {
+      ...baseState,
+      darknessCinematic: true,
+      firstNightResolved: true,
+      journal: addJournalEntry(
+        baseState,
+        '🌑 Sem o fogo, a escuridão se adensou e se aproximou. Não foram lobos — algo desconhecido se moveu dentro do breu e tragou Enki e Inanna.'
+      ),
+    };
+  }
+
+  if (firstNight === 'eyes-event') {
+    return {
+      ...baseState,
+      activeEvent: FIRST_NIGHT_EVENT,
+      firstNightResolved: true,
+      journal: addJournalEntry(
+        baseState,
+        '👁️ Na primeira noite, olhos brilharam na escuridão além do fogo. A chama os manteve afastados.'
+      ),
+    };
+  }
+
+  return baseState;
 }
 
 /**

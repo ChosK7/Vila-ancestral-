@@ -1,23 +1,41 @@
 import React from 'react';
 import { GameState } from '../types/game';
 import { getCelestialTimeInfo } from '../utils/timeCycle';
-import { Play, Pause } from 'lucide-react';
-import { audio } from '../utils/audio';
 
 interface CelestialTimeCycleProps {
   gameState: GameState;
-  onTogglePause?: () => void;
+  /** Versão compacta (ícone + hora) para caber na barra superior do celular. */
+  compact?: boolean;
 }
 
 export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
   gameState,
-  onTogglePause,
+  compact = false,
 }) => {
-  const { gameHour = 6.0, isTimePaused = false, turn, seasonIndex } = gameState;
+  const { gameHour = 6.0, turn } = gameState;
   const timeInfo = getCelestialTimeInfo(gameHour);
 
-  const seasonNames = ['Primavera', 'Verão', 'Outono', 'Inverno'];
-  const seasonIcons = ['🌱', '☀️', '🍂', '❄️'];
+  if (compact) {
+    return (
+      <div
+        className={`px-1 py-1 rounded-lg border-2 border-[#33261D] flex items-center gap-1 transition-all shadow-sm select-none ${
+          timeInfo.isDay
+            ? 'bg-gradient-to-r from-[#FFFBF0] to-[#FEF3C7] text-[#2C241E]'
+            : 'bg-gradient-to-r from-[#26211B] to-[#3A332A] text-[#F5E6C8] border-[#3A332A]'
+        }`}
+        title={`Ciclo de Tempo: ${timeInfo.celestialName} (${timeInfo.timeFormatted}) · ${timeInfo.routineTitle} - ${timeInfo.routineDescription}`}
+      >
+        <span className="text-base leading-none">{timeInfo.icon}</span>
+        <span
+          className={`font-mono font-black text-xs tracking-tight ${
+            timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#F5E6C8]'
+          }`}
+        >
+          {timeInfo.timeFormatted}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center gap-1.5 sm:gap-2">
@@ -26,7 +44,7 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
         className={`px-3 py-1.5 rounded-xl border-2 border-[#33261D] flex items-center gap-2.5 transition-all shadow-sm select-none ${
           timeInfo.isDay
             ? 'bg-gradient-to-r from-[#FFFBF0] to-[#FEF3C7] text-[#2C241E]'
-            : 'bg-gradient-to-r from-[#0F172A] to-[#1E293B] text-[#93C5FD] border-[#1E293B]'
+            : 'bg-gradient-to-r from-[#26211B] to-[#3A332A] text-[#F5E6C8] border-[#3A332A]'
         }`}
         title={`Ciclo de Tempo: ${timeInfo.celestialName} (${timeInfo.timeFormatted}) · ${timeInfo.routineTitle} - ${timeInfo.routineDescription}`}
       >
@@ -44,8 +62,8 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
             timeInfo.routine === 'lunch' ||
             timeInfo.routine === 'dinner') && (
             <span className="absolute -top-1 -right-1 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D4A843] opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#C9A227]"></span>
             </span>
           )}
         </div>
@@ -55,7 +73,7 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
           <div className="flex items-center gap-1.5 leading-none">
             <span
               className={`font-mono font-black text-xs sm:text-sm tracking-tight ${
-                timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#E0F2FE]'
+                timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#F5E6C8]'
               }`}
             >
               {timeInfo.timeFormatted}
@@ -79,7 +97,7 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
                   : timeInfo.routine === 'lunch'
                   ? 'text-orange-700 font-extrabold'
                   : timeInfo.routine === 'dinner'
-                  ? 'text-purple-600 font-extrabold'
+                  ? 'text-[#7A9BA8] font-extrabold'
                   : timeInfo.isDay
                   ? 'text-stone-600'
                   : 'text-slate-300'
@@ -96,8 +114,8 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
             <div
               className={`h-full transition-all duration-300 ${
                 timeInfo.isDay
-                  ? 'bg-gradient-to-r from-amber-400 to-orange-500'
-                  : 'bg-gradient-to-r from-blue-400 to-indigo-500'
+                  ? 'bg-gradient-to-r from-[#D4A843] to-[#B0714F]'
+                  : 'bg-gradient-to-r from-[#7A9BA8] to-[#3D2F1F]'
               }`}
               style={{ width: `${Math.min(100, Math.max(0, timeInfo.sunPositionProgress * 100))}%` }}
             ></div>
@@ -111,34 +129,6 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
           </span>
         </div>
 
-        {/* Play/Pause subtle control (optional convenience, no skip button) */}
-        {onTogglePause && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              audio.playWood();
-              onTogglePause();
-            }}
-            className={`p-1 rounded-md transition-colors cursor-pointer ${
-              timeInfo.isDay
-                ? 'hover:bg-amber-200/50 text-stone-700'
-                : 'hover:bg-slate-700/60 text-slate-200'
-            }`}
-            title={isTimePaused ? 'Continuar tempo' : 'Pausar tempo'}
-          >
-            {isTimePaused ? <Play size={11} className="fill-current" /> : <Pause size={11} />}
-          </button>
-        )}
-      </div>
-
-      {/* Season & Year Badge */}
-      <div className="hidden xl:flex items-center gap-1.5 bg-[#FAF3E7] border-2 border-stone-300 px-2.5 py-1 rounded-xl text-xs font-semibold text-stone-700">
-        <span>{seasonIcons[seasonIndex]}</span>
-        <span className="font-display font-extrabold text-[#78350F]">
-          {seasonNames[seasonIndex]}
-        </span>
-        <span className="text-stone-400">·</span>
-        <span className="text-[11px] font-mono font-bold">Ano {gameState.year}</span>
       </div>
     </div>
   );

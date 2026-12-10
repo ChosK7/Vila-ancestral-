@@ -27,6 +27,7 @@ export const EventModal: React.FC<EventModalProps> = ({
               {event.imageTheme === 'wanderers' && '🚶‍♂️'}
               {event.imageTheme === 'harvest' && '🌾'}
               {event.imageTheme === 'scout' && '🐺'}
+              {event.imageTheme === 'darkness' && '👁️'}
             </span>
             <div>
               <span className="text-[10px] font-bold tracking-wider uppercase text-amber-800">
@@ -64,7 +65,7 @@ export const EventModal: React.FC<EventModalProps> = ({
                   <span className="font-hand text-base">{option.text}</span>
                   <ArrowRight size={14} className="text-stone-400 group-hover:text-amber-800 transition-transform group-hover:translate-x-1" />
                 </div>
-                <div className="text-[11px] font-semibold text-emerald-800 bg-emerald-50/80 px-2 py-0.5 rounded border border-emerald-200 inline-block self-start">
+                <div className="text-[11px] font-semibold text-[#46543C] bg-[#EEF0E8]/80 px-2 py-0.5 rounded border border-[#C3CDB6] inline-block self-start">
                   Efeito: {option.effectText}
                 </div>
               </button>
