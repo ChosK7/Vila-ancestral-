@@ -95,14 +95,15 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingPreset> = {
   },
   night: {
     // Noite azulada, mas com luz mínima para a vila continuar visível
-    // (antes ficava quase preta no celular).
+    // (antes ficava quase preta no celular). Um pouco mais de luar
+    // para os aldeões não virarem só silhuetas.
     skyColor: new THREE.Color(0x1e293b),
     fogColor: new THREE.Color(0x273449),
     fogDensity: 0.022,
     ambientColor: new THREE.Color(0x2c3a5e),
-    ambientIntensity: 0.55,
+    ambientIntensity: 0.7,
     sunColor: new THREE.Color(0x60a5fa), // luar azulado límpido
-    sunIntensity: 0.6,
+    sunIntensity: 0.85,
     sunPos: new THREE.Vector3(-18, 26, -18),
     groundColor: new THREE.Color(0x6b5d4c),
     campfireLightIntensity: 3.8, // fogueira brilhando intensamente no escuro!
@@ -164,6 +165,15 @@ export const WOOD_PILE_AMOUNT = 2;
 export const SHRUB_CLEAR_AMOUNT = 1;
 
 /**
+ * Setores naturais fixos (Fase 4): bosque, pedreira e argila são o
+ * terreno — não podem nem devem ser movidos. Só as construções do
+ * jogador (fogueira acesa, fazenda, moradias, oficinas) se movem.
+ */
+export const FIXED_SECTORS = ['wood', 'stone', 'clay'] as const;
+export const isFixedSector = (id: string): boolean =>
+  (FIXED_SECTORS as readonly string[]).includes(id);
+
+/**
  * Olhos na escuridão (Fase 4): a partir das 19:00, quando escurece de
  * fato, pares de olhos vermelhos aparecem na mata ao redor da vila e
  * vão se intensificando — um par novo a cada 30 minutos de jogo — até
@@ -200,6 +210,39 @@ export const getCollectYield = (
 ): number => {
   if (autonomous) return 1;
   return kind === 'woodPile' ? WOOD_PILE_AMOUNT : SHRUB_CLEAR_AMOUNT;
+};
+
+/** Balão de susto ❗ (bolha branca com a exclamação) para acordar assustado. */
+let wakeBubbleTexture: THREE.Texture | null = null;
+const getWakeBubbleTexture = (): THREE.Texture => {
+  if (wakeBubbleTexture) return wakeBubbleTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#33261d';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(14, 10, 100, 76, 18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(44, 84);
+    ctx.lineTo(56, 108);
+    ctx.lineTo(68, 84);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'bold 52px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 64, 50);
+  }
+  wakeBubbleTexture = new THREE.CanvasTexture(canvas);
+  return wakeBubbleTexture;
 };
 
 /** Balão de conversa 💬 (bolha branca com o emoji) para os aldeões conversando. */
@@ -271,7 +314,8 @@ interface VillagerAgent {
     | 'walking_to_collect'
     | 'collecting'
     | 'walking_to_chat'
-    | 'chatting';
+    | 'chatting'
+    | 'waking';
   /** Tarefa de coleta designada pelo jogador (pilha de madeira ou arbusto). */
   collectTask: Collectable | null;
   /** A coleta atual é autônoma (o aldeão foi sozinho): rende +1 e demora 4 s. */
@@ -284,6 +328,10 @@ interface VillagerAgent {
   chatTimer: number;
   /** Balão 💬 acima da cabeça, visível só durante a conversa. */
   chatBubble: THREE.Sprite | null;
+  /** Balão ❗ acima da cabeça, visível só ao acordar assustado. */
+  wakeBubble: THREE.Sprite | null;
+  /** Tempo desde que começou a acordar. */
+  wakeTimer: number;
   workTimer: number;
   speed: number;
   idleAction: IdleActionType;
@@ -383,6 +431,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   // Move Facility Mode states
   const [isMoveMode, setIsMoveMode] = useState(false);
+  // Modo da câmera (Fase 4): 'rotate' gira com um dedo (padrão);
+  // 'pan' desliza o mapa com um dedo. Dois dedos sempre dão zoom e pan.
+  const [cameraMode, setCameraMode] = useState<'rotate' | 'pan'>('rotate');
 
   // Dicas de controle ("Arraste para girar", etc.): aparecem só até o
   // jogador dispensá-las uma vez; depois ficam guardadas.
@@ -397,13 +448,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const moveRingRef = useRef<THREE.Mesh | null>(null);
   const undergrowthGroupRef = useRef<THREE.Group | null>(null);
 
-  // Available facilities for reorganization based on default nodes + player buildings
+  // Available facilities for reorganization based on default nodes + player buildings.
+  // Os setores naturais (bosque, pedreira, argila) são o terreno e
+  // nunca entram aqui — não podem ser movidos.
   const availableFacilities = useMemo(() => {
     const list: Array<{ id: string; name: string; icon: string; description: string }> = [
       { id: 'wheat', name: 'Trigo', icon: '🌾', description: DEFAULT_FACILITY_CONFIGS.wheat.description },
-      { id: 'wood', name: 'Bosque', icon: '🪵', description: DEFAULT_FACILITY_CONFIGS.wood.description },
-      { id: 'stone', name: 'Pedreira', icon: '🪨', description: DEFAULT_FACILITY_CONFIGS.stone.description },
-      { id: 'clay', name: 'Argila', icon: '🧱', description: DEFAULT_FACILITY_CONFIGS.clay.description },
       { id: 'buildersite', name: 'Obras', icon: '🔨', description: DEFAULT_FACILITY_CONFIGS.buildersite.description },
       { id: 'elderDesk', name: 'Ancião', icon: '📜', description: DEFAULT_FACILITY_CONFIGS.elderDesk.description },
       { id: 'guardPost', name: 'Guarda', icon: '🛡️', description: DEFAULT_FACILITY_CONFIGS.guardPost.description },
@@ -419,15 +469,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     if (gameState.campfireLit === false) {
       const campIdx = list.findIndex((f) => f.id === 'campfire');
       if (campIdx >= 0) list.splice(campIdx, 1);
-    }
-    // Setores ainda não descobertos não aparecem no modo mover.
-    if (gameState.quarryDiscovered === false) {
-      const idx = list.findIndex((f) => f.id === 'stone');
-      if (idx >= 0) list.splice(idx, 1);
-    }
-    if (gameState.clayDiscovered === false) {
-      const idx = list.findIndex((f) => f.id === 'clay');
-      if (idx >= 0) list.splice(idx, 1);
     }
     // Postos de trabalho com o ofício trancado também não aparecem.
     const jobs = gameState.unlockedJobs ?? ['farmer', 'lumberjack'];
@@ -485,7 +526,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   // Auto-dismiss move toast
   useEffect(() => {
     if (!moveToast) return;
-    const t = setTimeout(() => setMoveToast(null), 3500);
+    const t = setTimeout(() => setMoveToast(null), 1800);
     return () => clearTimeout(t);
   }, [moveToast]);
 
@@ -1348,6 +1389,19 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         chatBubble.visible = false;
         rig.root.add(chatBubble);
 
+        // Balão de susto (escondido até o aldeão acordar).
+        const wakeBubble = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: getWakeBubbleTexture(),
+            transparent: true,
+            depthWrite: false,
+          })
+        );
+        wakeBubble.scale.set(0.9, 0.9, 1);
+        wakeBubble.position.set(0, 2.25, 0);
+        wakeBubble.visible = false;
+        rig.root.add(wakeBubble);
+
         agent = {
           villager,
           rig,
@@ -1360,6 +1414,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           chatTargetId: null,
           chatTimer: 0,
           chatBubble,
+          wakeBubble,
+          wakeTimer: 0,
           workTimer: 0,
           speed: 1.8,
           idleAction: (index % 2 === 0 ? 'sway' : 'look_around') as IdleActionType,
@@ -1474,6 +1530,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   ) => {
     const routine = getCelestialTimeInfo(gameState.gameHour ?? 6.0).routine;
     const isWorking = agent.villager.isWorking ?? false;
+
+    // Abertura (Fase 4): enquanto a intro está aberta, os dois estão
+    // desacordados no chão — só se levantam quando o jogador começa.
+    // Usa o ref: esta função também é chamada pelo loop de animação,
+    // que guarda a primeira versão dela (gameState desatualizado).
+    if (!gameStateRef.current.introSeen) {
+      agent.state = 'sleeping';
+      agent.rig.mealBowl.visible = false;
+      agent.rig.toolSlot.visible = false;
+      agent.rig.wheatCarry.visible = false;
+      return;
+    }
 
     // 1. REFEIÇÕES / DESCANSO: Somente se não for atribuição manual direta ou início de turno
     if (!forceWork) {
@@ -1972,6 +2040,58 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             0.05
           );
           rig.head.position.y = 1.35 + Math.sin(time * 2.2) * 0.02;
+        } else if (agent.state === 'waking') {
+          // =========================================================================
+          // ACORDAR ASSUSTADO (Fase 4): levanta do chão desacordado,
+          // estranha o lugar (olha para os lados, balão ❗) e só depois
+          // volta ao comportamento normal.
+          // =========================================================================
+          rig.mealBowl.visible = false;
+          rig.toolSlot.visible = false;
+          rig.wheatCarry.visible = false;
+
+          agent.wakeTimer += delta;
+          // Levantar: 0→1 em 1,2 s (do caído ao em pé).
+          const rise = Math.min(1, agent.wakeTimer / 1.2);
+          agent.idleSitTransition = THREE.MathUtils.lerp(
+            agent.idleSitTransition,
+            1 - rise,
+            0.12
+          );
+          rig.root.position.y = -0.42 * agent.idleSitTransition;
+          rig.leftLeg.rotation.x = THREE.MathUtils.lerp(
+            rig.leftLeg.rotation.x,
+            (Math.PI / 2.2) * (1 - rise),
+            0.12
+          );
+          rig.rightLeg.rotation.x = THREE.MathUtils.lerp(
+            rig.rightLeg.rotation.x,
+            (Math.PI / 2.2) * (1 - rise),
+            0.12
+          );
+          // Braços: caídos no chão, depois meio levantados (susto).
+          rig.leftArm.rotation.x = THREE.MathUtils.lerp(
+            rig.leftArm.rotation.x,
+            0.58 * (1 - rise) - 0.3 * rise,
+            0.1
+          );
+          rig.rightArm.rotation.x = THREE.MathUtils.lerp(
+            rig.rightArm.rotation.x,
+            0.58 * (1 - rise) - 0.3 * rise,
+            0.1
+          );
+          // Cabeça: levanta e olha para os lados, assustada.
+          rig.head.rotation.x = THREE.MathUtils.lerp(
+            rig.head.rotation.x,
+            0.25 * (1 - rise),
+            0.1
+          );
+          rig.head.rotation.y = Math.sin(agent.wakeTimer * 3.5) * 0.5 * rise;
+          rig.head.position.y = 1.32 + rise * 0.03;
+          if (agent.wakeTimer >= 2.5) {
+            if (agent.wakeBubble) agent.wakeBubble.visible = false;
+            assignAgentJobBehavior(agent, agent.villager.job, false);
+          }
         } else if (agent.state === 'sleeping') {
           // =========================================================================
           // DESCANSO NOTURNO
@@ -2333,6 +2453,15 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       if (isMoveModeRef.current) return;
       const facilityId = pickFacilityAt(clientX, clientY);
       if (facilityId) {
+        // Setor natural (bosque, pedreira, argila) não se move: avisa
+        // em vez de abrir o modo mover.
+        if (isFixedSector(facilityId)) {
+          const cfg = DEFAULT_FACILITY_CONFIGS[facilityId];
+          setMoveToast(
+            `🌲 ${cfg?.name || facilityId} é um setor natural — não pode ser movido.`
+          );
+          return;
+        }
         setIsMoveMode(true);
         setSelectedFacilityId(facilityId);
         audio.playWood();
@@ -2370,8 +2499,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
     dragStartRef.current = { x: e.clientX, y: e.clientY };
 
-    if (isRightClickRef.current) {
-      // Pan camera target (botão direito do mouse)
+    if (isRightClickRef.current || cameraMode === 'pan') {
+      // Pan camera target (botão direito do mouse ou modo mover)
       panCamera(dx, dy, 0.015);
     } else {
       // Rotate camera
@@ -2439,11 +2568,17 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       }
       dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
 
-      camAngleRef.current.theta -= dx * 0.007;
-      camAngleRef.current.phi = Math.max(
-        0.2,
-        Math.min(Math.PI / 2.6, camAngleRef.current.phi - dy * 0.007)
-      );
+      if (cameraMode === 'pan') {
+        // Modo mover: arrastar com um dedo desliza o mapa (pan).
+        panCamera(dx, dy, 0.06);
+      } else {
+        // Modo girar: arrastar com um dedo orbita a câmera.
+        camAngleRef.current.theta -= dx * 0.007;
+        camAngleRef.current.phi = Math.max(
+          0.2,
+          Math.min(Math.PI / 2.6, camAngleRef.current.phi - dy * 0.007)
+        );
+      }
       updateCameraPosition();
     } else if (e.touches.length === 2 && touchStartDistRef.current !== null) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -2464,7 +2599,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         y: (e.touches[0].clientY + e.touches[1].clientY) / 2,
       };
       if (touchMidRef.current) {
-        panCamera(mid.x - touchMidRef.current.x, mid.y - touchMidRef.current.y, 0.02);
+        panCamera(mid.x - touchMidRef.current.x, mid.y - touchMidRef.current.y, 0.06);
       }
       touchMidRef.current = mid;
       updateCameraPosition();
@@ -2508,6 +2643,14 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         }
         if (obj) {
           const clickedId = obj.name.replace('facility-', '');
+          // Setor natural não se move nem pelo painel do modo mover.
+          if (isFixedSector(clickedId)) {
+            const cfg = DEFAULT_FACILITY_CONFIGS[clickedId];
+            setMoveToast(
+              `🌲 ${cfg?.name || clickedId} é um setor natural — não pode ser movido.`
+            );
+            return;
+          }
           setSelectedFacilityId(clickedId);
           audio.playWood();
           const cfg = DEFAULT_FACILITY_CONFIGS[clickedId];
@@ -2624,6 +2767,22 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {/* Modo da câmera (Fase 4): alterna arrastar com um dedo entre
+          girar e deslizar o mapa. Dois dedos sempre dão zoom e pan. */}
+      <button
+        onClick={() =>
+          setCameraMode((m) => (m === 'rotate' ? 'pan' : 'rotate'))
+        }
+        className="absolute bottom-24 right-3 z-20 px-2.5 py-1.5 rounded-full bg-[#FFFBF5]/95 border-2 border-[#33261D] text-[11px] font-display font-black text-[#2B1A12] shadow-lg flex items-center gap-1 cursor-pointer"
+        title={
+          cameraMode === 'rotate'
+            ? 'Arrastar com um dedo gira a câmera. Toque para deslizar o mapa.'
+            : 'Arrastar com um dedo desliza o mapa. Toque para girar a câmera.'
+        }
+      >
+        {cameraMode === 'rotate' ? '🔄 Girar' : '✋ Mover mapa'}
+      </button>
+
       {/* Move Facility Floating Toolbar (entra com segurar numa instalação) */}
       {isMoveMode && (
         <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl bg-[#FDFBF7]/95 backdrop-blur-md border-3 border-[#33261D] rounded-2xl p-3 shadow-2xl animate-in fade-in slide-in-from-top-3 pointer-events-auto">

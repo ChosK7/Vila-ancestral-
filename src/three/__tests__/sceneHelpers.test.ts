@@ -3,7 +3,23 @@ import {
   getNightEyeCount,
   getCollectYield,
   NIGHT_EYE_MAX,
+  isFixedSector,
 } from '../ThreeVillageScene';
+
+describe('setores naturais fixos', () => {
+  test('bosque, pedreira e argila não podem ser movidos', () => {
+    expect(isFixedSector('wood')).toBe(true);
+    expect(isFixedSector('stone')).toBe(true);
+    expect(isFixedSector('clay')).toBe(true);
+  });
+
+  test('construções do jogador podem ser movidas', () => {
+    expect(isFixedSector('wheat')).toBe(false);
+    expect(isFixedSector('campfire')).toBe(false);
+    expect(isFixedSector('buildersite')).toBe(false);
+    expect(isFixedSector('shelter_1')).toBe(false);
+  });
+});
 
 describe('olhos na escuridão', () => {
   test('de dia não há olhos', () => {

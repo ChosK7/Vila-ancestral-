@@ -115,6 +115,11 @@ export default function App() {
     audio.setEnabled(gameState.soundEnabled);
   }, [gameState.soundEnabled]);
 
+  // A hora do jogo alimenta o ambiente (pássaros só de dia).
+  useEffect(() => {
+    audio.setGameHour(gameState.gameHour ?? 6.0);
+  }, [gameState.gameHour]);
+
   // Production rates calculation via ResourceSystem
   const rates = useMemo(() => calculateProductionRates(gameState), [gameState]);
 
@@ -283,8 +288,11 @@ export default function App() {
     });
   };
 
-  // Fecha a introdução da história (só aparece uma vez por save)
+  // Fecha a introdução da história (só aparece uma vez por save).
+  // É o primeiro toque do jogador, então a música de fundo e o
+  // ambiente (vento, pássaros) começam aqui.
   const handleCloseIntro = () => {
+    audio.startAmbience();
     setGameState((prev) => ({ ...prev, introSeen: true }));
   };
 
