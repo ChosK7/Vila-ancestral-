@@ -16,6 +16,30 @@ export interface CharacterRig {
   villagerId: string;
 }
 
+/**
+ * Aldeão redesenhado como o design da referência em 3D (cena da
+ * colheita): a figura lê como uma PESSOA, não como "cone + bola +
+ * quatro ganchos".
+ *
+ * - Túnica com forma de roupa: perfil em LatheGeometry (ombro →
+ * peito → cintura com cinto → saia aberta), levemente achatada
+ * frente-costas como uma vestimenta, com decote em V e mangas curtas.
+ * - Cabeça redonda branca e limpa: só os dois olhos de ponto e
+ * cabelo mínimo e discreto (a referência não tem sobrancelha nem
+ * rosto cheio de detalhes).
+ * - Braços que pertencem ao corpo: manga na cor da túnica no braço
+ * superior, antebraço fino e mão visível, com dobra fixa no cotovelo
+ * (o antebraço é um subgrupo do braço, com o pivô no cotovelo).
+ * - Pernas visíveis sob a barra da túnica, com pé.
+ *
+ * A interface do rig e os pivôs são os mesmos de antes (cabeça em
+ * y=1.35, corpo em y=0.85, ombros em (±0.25, 1.08, 0), quadris em
+ * (±0.12, 0.55, 0)), para as animações existentes (andar, trabalhar,
+ * sentar, conversar, dormir, acordar) continuarem funcionando sem
+ * reescrever o sistema. O toolSlot e a tigela ficam no subgrupo do
+ * antebraço direito, na altura da mão, para seguirem a dobra do
+ * cotovelo.
+ */
 export function createCharacterMesh(villager: Villager): CharacterRig {
   const root = new THREE.Group();
   root.name = `character-${villager.id}`;
@@ -34,7 +58,8 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   const beltMaterial = toon(0x3e2723);
   const limbMaterial = toon(0x1e1b18);
 
-  // 1. Head (Smooth white sphere)
+  // 1. Head (round white sphere, clean like the reference: only two
+  // dot eyes, no eyebrows, minimal hair)
   const headGeo = new THREE.SphereGeometry(0.32, 24, 24);
   const head = new THREE.Mesh(headGeo, skinMaterial);
   head.position.y = 1.35;
@@ -42,7 +67,7 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   addInkOutline(head, 1.05);
   root.add(head);
 
-  // Eyes (Two black dots on front face)
+  // Eyes (two black dots on the front face)
   const eyeGeo = new THREE.SphereGeometry(0.04, 12, 12);
   const leftEye = new THREE.Mesh(eyeGeo, eyeMaterial);
   leftEye.position.set(-0.09, 0.04, 0.29);
@@ -52,37 +77,31 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   rightEye.position.set(0.09, 0.04, 0.29);
   head.add(rightEye);
 
-  // Eyebrows
-  const browGeo = new THREE.BoxGeometry(0.07, 0.015, 0.02);
-  const leftBrow = new THREE.Mesh(browGeo, eyeMaterial);
-  leftBrow.position.set(-0.09, 0.12, 0.29);
-  leftBrow.rotation.z = -0.05;
-  head.add(leftBrow);
-
-  const rightBrow = new THREE.Mesh(browGeo, eyeMaterial);
-  rightBrow.position.set(0.09, 0.12, 0.29);
-  rightBrow.rotation.z = 0.05;
-  head.add(rightBrow);
-
-  // Hair Style
+  // Hair — minimal and discreet, like the reference (a little short
+  // black hair on some figures, none on others). The old prominent
+  // tufts / helmet-like cap dominated the head.
   if (villager.hairStyle === 'spiky') {
-    for (let i = -2; i <= 2; i++) {
-      const spikeGeo = new THREE.ConeGeometry(0.05, 0.16, 6);
+    // Three short spikes, much smaller than before
+    for (let i = -1; i <= 1; i++) {
+      const spikeGeo = new THREE.ConeGeometry(0.035, 0.09, 6);
       const spike = new THREE.Mesh(spikeGeo, hairMaterial);
-      spike.position.set(i * 0.07, 0.32, 0.05 - Math.abs(i) * 0.03);
-      spike.rotation.z = -i * 0.15;
+      spike.position.set(i * 0.07, 0.31, 0.03 - Math.abs(i) * 0.02);
+      spike.rotation.z = -i * 0.12;
       head.add(spike);
     }
   } else if (villager.hairStyle === 'side' || villager.hairStyle === 'wavy') {
-    const hairCapGeo = new THREE.SphereGeometry(0.33, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.45);
+    // Low, flat hair cap hugging the head (smaller than before)
+    const hairCapGeo = new THREE.SphereGeometry(0.325, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.35);
     const hairCap = new THREE.Mesh(hairCapGeo, hairMaterial);
-    hairCap.position.y = 0.04;
+    hairCap.position.y = 0.05;
+    hairCap.scale.y = 0.85;
     head.add(hairCap);
   } else if (villager.hairStyle === 'elder') {
     // White/grey hair cap + beard
-    const hairCapGeo = new THREE.SphereGeometry(0.33, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.45);
+    const hairCapGeo = new THREE.SphereGeometry(0.325, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.35);
     const hairCap = new THREE.Mesh(hairCapGeo, hairMaterial);
-    hairCap.position.y = 0.04;
+    hairCap.position.y = 0.05;
+    hairCap.scale.y = 0.85;
     head.add(hairCap);
 
     // Beard
@@ -97,24 +116,54 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
     bun.position.set(0, 0.36, -0.1);
     head.add(bun);
   }
+  // 'bald': no hair, like the rightmost figure in the reference.
 
-  // 2. Body / Tunic (Tapered cylinder / dress)
-  const bodyGeo = new THREE.CylinderGeometry(0.2, 0.32, 0.65, 16);
+  // 2. Body / Tunic — a garment, not a cone. Lathe profile:
+  // flared hem -> skirt -> pinched waist (belt) -> chest -> sloped
+  // shoulders -> neck. Slightly flattened front-to-back (scale.z)
+  // so it reads as clothing instead of a bell.
+  const tunicProfile: THREE.Vector2[] = [
+    new THREE.Vector2(0.3, -0.36), // hem
+    new THREE.Vector2(0.335, -0.3), // hem flare (widest)
+    new THREE.Vector2(0.315, -0.2), // skirt
+    new THREE.Vector2(0.26, -0.08), // lower waist
+    new THREE.Vector2(0.235, -0.02), // waist (belt sits here)
+    new THREE.Vector2(0.255, 0.08), // chest
+    new THREE.Vector2(0.275, 0.16), // chest, fullest
+    new THREE.Vector2(0.25, 0.26), // shoulder slope
+    new THREE.Vector2(0.17, 0.32), // shoulder
+    new THREE.Vector2(0.12, 0.35), // neck
+    new THREE.Vector2(0.001, 0.35), // close the top
+  ];
+  const bodyGeo = new THREE.LatheGeometry(tunicProfile, 20);
   const body = new THREE.Mesh(bodyGeo, tunicMaterial);
   body.position.y = 0.85;
+  body.scale.z = 0.85;
   body.castShadow = true;
   addInkOutline(body, 1.025);
   root.add(body);
 
-  // Belt
+  // Belt at the waist
   const beltGeo = new THREE.CylinderGeometry(0.25, 0.26, 0.06, 16);
   const belt = new THREE.Mesh(beltGeo, beltMaterial);
-  belt.position.y = 0.02;
+  belt.position.y = -0.02;
   body.add(belt);
 
-  // 3. Legs (Hips at y=0.55, legs extend down to y=0)
+  // V-neck opening at the chest (skin triangle, like the reference)
+  const vNeckShape = new THREE.Shape();
+  vNeckShape.moveTo(-0.06, 0.07);
+  vNeckShape.lineTo(0.06, 0.07);
+  vNeckShape.lineTo(0, -0.06);
+  vNeckShape.closePath();
+  const vNeckGeo = new THREE.ShapeGeometry(vNeckShape);
+  const vNeck = new THREE.Mesh(vNeckGeo, skinMaterial);
+  vNeck.position.set(0, 0.2, 0.275);
+  body.add(vNeck);
+
+  // 3. Legs (Hips at y=0.55, legs extend down to y=0) — visible
+  // under the tunic hem, with feet, like the reference.
   const legGeo = new THREE.CylinderGeometry(0.045, 0.04, 0.5, 12);
-  const footGeo = new THREE.BoxGeometry(0.08, 0.05, 0.12);
+  const footGeo = new THREE.BoxGeometry(0.09, 0.05, 0.15);
 
   // Left Leg Pivot
   const leftLeg = new THREE.Group();
@@ -125,7 +174,7 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   leftLeg.add(leftLegMesh);
 
   const leftFoot = new THREE.Mesh(footGeo, limbMaterial);
-  leftFoot.position.set(0, -0.48, 0.03);
+  leftFoot.position.set(0, -0.48, 0.04);
   leftLeg.add(leftFoot);
   root.add(leftLeg);
 
@@ -138,48 +187,69 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   rightLeg.add(rightLegMesh);
 
   const rightFoot = new THREE.Mesh(footGeo, limbMaterial);
-  rightFoot.position.set(0, -0.48, 0.03);
+  rightFoot.position.set(0, -0.48, 0.04);
   rightLeg.add(rightFoot);
   root.add(rightLeg);
 
-  // 4. Arms (Shoulders at y=1.05)
-  const armGeo = new THREE.CylinderGeometry(0.038, 0.035, 0.45, 10);
-  const handGeo = new THREE.SphereGeometry(0.045, 10, 10);
+  // 4. Arms (Shoulders at y=1.08) — they belong to the body:
+  // a short sleeve in tunic color on the upper arm, then a thin
+  // forearm and a visible hand, with a fixed slight elbow bend
+  // (forearm subgroup pivoted at the elbow, rotation.x negative =
+  // forearm forward, since the character faces +Z).
+  const sleeveGeo = new THREE.CylinderGeometry(0.085, 0.065, 0.18, 12);
+  const forearmGeo = new THREE.CylinderGeometry(0.034, 0.03, 0.26, 10);
+  const handGeo = new THREE.SphereGeometry(0.05, 10, 10);
 
   // Left Arm Pivot
   const leftArm = new THREE.Group();
   leftArm.position.set(-0.25, 1.08, 0);
-  const leftArmMesh = new THREE.Mesh(armGeo, limbMaterial);
-  leftArmMesh.position.y = -0.22;
-  leftArmMesh.castShadow = true;
-  leftArm.add(leftArmMesh);
+  const leftSleeve = new THREE.Mesh(sleeveGeo, tunicMaterial);
+  leftSleeve.position.y = -0.08;
+  leftSleeve.castShadow = true;
+  leftArm.add(leftSleeve);
+
+  const leftForearm = new THREE.Group();
+  leftForearm.position.set(0, -0.17, 0);
+  leftForearm.rotation.x = -0.28;
+  const leftForearmMesh = new THREE.Mesh(forearmGeo, limbMaterial);
+  leftForearmMesh.position.y = -0.13;
+  leftForearmMesh.castShadow = true;
+  leftForearm.add(leftForearmMesh);
 
   const leftHand = new THREE.Mesh(handGeo, skinMaterial);
-  leftHand.position.y = -0.44;
-  leftArm.add(leftHand);
+  leftHand.position.y = -0.27;
+  leftForearm.add(leftHand);
+  leftArm.add(leftForearm);
   root.add(leftArm);
 
   // Right Arm Pivot (Holds primary tools like sickle/axe/spear)
   const rightArm = new THREE.Group();
   rightArm.position.set(0.25, 1.08, 0);
-  const rightArmMesh = new THREE.Mesh(armGeo, limbMaterial);
-  rightArmMesh.position.y = -0.22;
-  rightArmMesh.castShadow = true;
-  rightArm.add(rightArmMesh);
+  const rightSleeve = new THREE.Mesh(sleeveGeo, tunicMaterial);
+  rightSleeve.position.y = -0.08;
+  rightSleeve.castShadow = true;
+  rightArm.add(rightSleeve);
+
+  const rightForearm = new THREE.Group();
+  rightForearm.position.set(0, -0.17, 0);
+  rightForearm.rotation.x = -0.28;
+  const rightForearmMesh = new THREE.Mesh(forearmGeo, limbMaterial);
+  rightForearmMesh.position.y = -0.13;
+  rightForearmMesh.castShadow = true;
+  rightForearm.add(rightForearmMesh);
 
   const rightHand = new THREE.Mesh(handGeo, skinMaterial);
-  rightHand.position.y = -0.44;
-  rightArm.add(rightHand);
-  root.add(rightArm);
+  rightHand.position.y = -0.27;
+  rightForearm.add(rightHand);
 
-  // Tool attachment point on right hand
+  // Tool attachment point on right hand (follows the elbow bend)
   const toolSlot = new THREE.Group();
-  toolSlot.position.set(0, -0.44, 0);
-  rightArm.add(toolSlot);
+  toolSlot.position.set(0, -0.27, 0);
+  rightForearm.add(toolSlot);
 
-  // Meal Bowl / Cup for breakfast, lunch, and dinner
+  // Meal Bowl / Cup for breakfast, lunch, and dinner (follows the hand)
   const mealBowl = new THREE.Group();
-  mealBowl.position.set(0, -0.42, 0.12);
+  mealBowl.position.set(0, -0.25, 0.12);
   mealBowl.visible = false;
 
   const bowlGeo = new THREE.CylinderGeometry(0.12, 0.08, 0.09, 12);
@@ -188,7 +258,7 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   mealBowl.add(bowlMesh);
 
   // Food porridge/stew surface inside bowl
-  const soupGeo = new THREE.CircleGeometry(0.10, 12);
+  const soupGeo = new THREE.CircleGeometry(0.1, 12);
   const soupMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
   const soupMesh = new THREE.Mesh(soupGeo, soupMat);
   soupMesh.rotation.x = -Math.PI / 2;
@@ -203,7 +273,9 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   spoonMesh.position.set(0.06, 0.05, 0);
   mealBowl.add(spoonMesh);
 
-  rightArm.add(mealBowl);
+  rightForearm.add(mealBowl);
+  rightArm.add(rightForearm);
+  root.add(rightArm);
 
   // Wheat bundle carried under arm / on back
   const wheatCarry = new THREE.Group();
