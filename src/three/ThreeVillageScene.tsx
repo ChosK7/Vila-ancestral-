@@ -188,6 +188,33 @@ export const WOOD_PILE_AMOUNT = 2;
 export const SHRUB_CLEAR_AMOUNT = 1;
 
 /**
+ * Orientação do aldeão: a frente do rig é +Z (olhos em z positivo e
+ * coque em z negativo em characterMesh.ts). Portanto, para encarar um
+ * alvo, o yaw da raiz é atan2(dx, dz) — nesta ordem. Usar atan2(dz, dx)
+ * ou deixar a rotação herdada da caminhada faz o corpo parar de costas
+ * para a fogueira/refeição, com a touca virada para o fogo.
+ */
+export function getFacingRotation(
+  from: { x: number; z: number },
+  to: { x: number; z: number }
+): number {
+  return Math.atan2(to.x - from.x, to.z - from.z);
+}
+
+/** Interpola yaw pelo menor arco, sem girar 350° para virar 10°. */
+export function lerpFacingRotation(
+  current: number,
+  target: number,
+  alpha: number
+): number {
+  const delta = Math.atan2(
+    Math.sin(target - current),
+    Math.cos(target - current)
+  );
+  return current + delta * alpha;
+}
+
+/**
  * Setores naturais fixos (Fase 4): bosque, pedreira e argila são o
  * terreno — não podem nem devem ser movidos. Só as construções do
  * jogador (fogueira acesa, fazenda, moradias, oficinas) se movem.
@@ -1958,9 +1985,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         pos.y = getTerrainHeight(pos.x, pos.z);
         rig.root.position.copy(pos);
 
-        // Rotate smoothly towards movement direction
-        const targetRotation = Math.atan2(dir.x, dir.z);
-        rig.root.rotation.y = THREE.MathUtils.lerp(rig.root.rotation.y, targetRotation, 0.15);
+        // Rotate smoothly towards movement direction (frente do rig: +Z).
+        rig.root.rotation.y = lerpFacingRotation(
+          rig.root.rotation.y,
+          getFacingRotation(pos, target),
+          0.15
+        );
 
         // Walking Leg & Arm Swing (Morphe stickman cartoon stride)
         // Recover from sitting if was sitting
@@ -2026,19 +2056,19 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                         ? RESOURCE_NODES.elderDesk
                         : null);
           if (workNode) {
-            const faceRotation = Math.atan2(workNode.x - pos.x, workNode.z - pos.z);
-            rig.root.rotation.y = THREE.MathUtils.lerp(
+            rig.root.rotation.y = lerpFacingRotation(
               rig.root.rotation.y,
-              faceRotation,
+              getFacingRotation(pos, workNode),
               0.18
             );
           } else if (agent.villager.job === 'guard') {
-            // De costas para a vila, olhando para fora, em patrulha.
-            const outward = Math.atan2(
-              pos.x - RESOURCE_NODES.campfire.x,
-              pos.z - RESOURCE_NODES.campfire.z
+            // De costas para a vila, olhando para fora, em patrulha:
+            // a direção fogueira -> guarda é o "para fora".
+            rig.root.rotation.y = lerpFacingRotation(
+              rig.root.rotation.y,
+              getFacingRotation(RESOURCE_NODES.campfire, pos),
+              0.12
             );
-            rig.root.rotation.y = THREE.MathUtils.lerp(rig.root.rotation.y, outward, 0.12);
           }
           const gesture = JOB_WORK_GESTURE[agent.villager.job];
           if (gesture) {
@@ -2140,12 +2170,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             endChat(agent);
             return;
           }
-          const dx = partner.pos.x - pos.x;
-          const dz = partner.pos.z - pos.z;
-          const targetRotation = Math.atan2(dx, dz);
-          rig.root.rotation.y = THREE.MathUtils.lerp(
+          rig.root.rotation.y = lerpFacingRotation(
             rig.root.rotation.y,
-            targetRotation,
+            getFacingRotation(pos, partner.pos),
             0.12
           );
           agent.idleSitTransition = THREE.MathUtils.lerp(
@@ -2154,10 +2181,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             0.2
           );
           rig.root.position.y = THREE.MathUtils.lerp(rig.root.position.y, 0, 0.2);
+          rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, 0, 0.1);
+          rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
           // Gesto de falar: braço direito levanta e abaixa, cabeça acena.
           rig.rightArm.rotation.x = THREE.MathUtils.lerp(
             rig.rightArm.rotation.x,
-            0.5 + Math.sin(time * 3 + agent.idleSeed) * 0.45,
+            -(0.5 + Math.sin(time * 3 + agent.idleSeed) * 0.45),
             0.15
           );
           rig.rightArm.rotation.z = THREE.MathUtils.lerp(
@@ -2167,7 +2196,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           );
           rig.leftArm.rotation.x = THREE.MathUtils.lerp(
             rig.leftArm.rotation.x,
-            0.1,
+            -0.1,
             0.1
           );
           rig.head.rotation.x = THREE.MathUtils.lerp(
@@ -2193,13 +2222,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           // chão, fechar a mão e levantar segurando. O galho aparece
           // na mão ao levantar; o recurso só entra no fim do ciclo.
           if (agent.collectTask) {
-            const faceRotation = Math.atan2(
-              agent.collectTask.x - pos.x,
-              agent.collectTask.z - pos.z
-            );
-            rig.root.rotation.y = THREE.MathUtils.lerp(
+            rig.root.rotation.y = lerpFacingRotation(
               rig.root.rotation.y,
-              faceRotation,
+              getFacingRotation(pos, agent.collectTask),
               0.25
             );
           }
@@ -2245,23 +2270,37 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.toolSlot.visible = false;
           rig.wheatCarry.visible = false;
 
+          // Encarar a fogueira explicitamente: sem isto, a raiz fica
+          // com a direção da última caminhada e o aldeão senta de
+          // costas para o fogo (cabeça virada, touca para a chama).
+          rig.root.rotation.y = lerpFacingRotation(
+            rig.root.rotation.y,
+            getFacingRotation(pos, RESOURCE_NODES.campfire),
+            0.12
+          );
+          rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, 0, 0.1);
+          rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
+
           // Sentar confortavelmente ao redor da fogueira
           agent.idleSitTransition = THREE.MathUtils.lerp(agent.idleSitTransition, 1.0, 0.08);
           rig.root.position.y = -0.42 * agent.idleSitTransition;
-          rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, Math.PI / 2.2, 0.08);
-          rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, Math.PI / 2.2, 0.08);
+          // Pitch negativo = membro para a frente (+Z). Com sinal
+          // positivo, pernas/braços apontavam para trás e o aldeão
+          // parecia sentado de costas, com a cabeça virada.
+          rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, -Math.PI / 2.2, 0.08);
+          rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, -Math.PI / 2.2, 0.08);
           rig.leftLeg.rotation.z = -0.12 * agent.idleSitTransition;
           rig.rightLeg.rotation.z = 0.12 * agent.idleSitTransition;
 
           // Segurar tigela com a mão esquerda
-          rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.72, 0.1);
+          rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.72, 0.1);
           rig.leftArm.rotation.z = -0.15;
 
           // Mão direita leva o alimento à boca ciclicamente
           const eatCycle = Math.sin(time * 3.2 + agent.idleSeed);
           rig.rightArm.rotation.x = THREE.MathUtils.lerp(
             rig.rightArm.rotation.x,
-            0.75 + eatCycle * 0.45,
+            -(0.75 + eatCycle * 0.45),
             0.15
           );
           rig.rightArm.rotation.z = 0.18;
@@ -2288,6 +2327,16 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.toolSlot.visible = false;
           rig.wheatCarry.visible = false;
 
+          // Levanta já virado para a fogueira (a cabeça é que olha
+          // para os lados, assustada — ver head.rotation.y abaixo).
+          rig.root.rotation.y = lerpFacingRotation(
+            rig.root.rotation.y,
+            getFacingRotation(pos, RESOURCE_NODES.campfire),
+            0.08
+          );
+          rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, 0, 0.1);
+          rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
+
           agent.wakeTimer += delta;
           // Levantar: 0→1 em 1,2 s (do caído ao em pé).
           const rise = Math.min(1, agent.wakeTimer / 1.2);
@@ -2299,23 +2348,23 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.root.position.y = -0.42 * agent.idleSitTransition;
           rig.leftLeg.rotation.x = THREE.MathUtils.lerp(
             rig.leftLeg.rotation.x,
-            (Math.PI / 2.2) * (1 - rise),
+            -(Math.PI / 2.2) * (1 - rise),
             0.12
           );
           rig.rightLeg.rotation.x = THREE.MathUtils.lerp(
             rig.rightLeg.rotation.x,
-            (Math.PI / 2.2) * (1 - rise),
+            -(Math.PI / 2.2) * (1 - rise),
             0.12
           );
           // Braços: caídos no chão, depois meio levantados (susto).
           rig.leftArm.rotation.x = THREE.MathUtils.lerp(
             rig.leftArm.rotation.x,
-            0.58 * (1 - rise) - 0.3 * rise,
+            -(0.58 * (1 - rise) + 0.3 * rise),
             0.1
           );
           rig.rightArm.rotation.x = THREE.MathUtils.lerp(
             rig.rightArm.rotation.x,
-            0.58 * (1 - rise) - 0.3 * rise,
+            -(0.58 * (1 - rise) + 0.3 * rise),
             0.1
           );
           // Cabeça: levanta e olha para os lados, assustada.
@@ -2343,12 +2392,24 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.toolSlot.visible = false;
           rig.wheatCarry.visible = false;
 
+          // Descanso ao redor da fogueira, de frente para ela — não
+          // com a direção herdada da caminhada até o anel de descanso.
+          rig.root.rotation.y = lerpFacingRotation(
+            rig.root.rotation.y,
+            getFacingRotation(pos, RESOURCE_NODES.campfire),
+            0.12
+          );
+          rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, 0, 0.1);
+          rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
+          rig.head.rotation.y = THREE.MathUtils.lerp(rig.head.rotation.y, 0, 0.08);
+          rig.head.rotation.z = THREE.MathUtils.lerp(rig.head.rotation.z, 0, 0.08);
+
           agent.idleSitTransition = THREE.MathUtils.lerp(agent.idleSitTransition, 1.0, 0.08);
           rig.root.position.y = -0.42 * agent.idleSitTransition;
-          rig.leftLeg.rotation.x = Math.PI / 2.2;
-          rig.rightLeg.rotation.x = Math.PI / 2.2;
-          rig.leftArm.rotation.x = 0.58;
-          rig.rightArm.rotation.x = 0.58;
+          rig.leftLeg.rotation.x = -Math.PI / 2.2;
+          rig.rightLeg.rotation.x = -Math.PI / 2.2;
+          rig.leftArm.rotation.x = -0.58;
+          rig.rightArm.rotation.x = -0.58;
           rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, 0.25, 0.08);
           rig.head.position.y = 1.32 + Math.sin(time * 1.4 + agent.idleSeed) * 0.02;
         } else {
@@ -2417,6 +2478,16 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             }
           }
 
+          // Ocioso na área comum: o corpo encara a fogueira. No
+          // look_around é só a cabeça que desvia; sem isto, sentar /
+          // aquecer as mãos herdava a direção da última caminhada e
+          // o aldeão ficava de costas para o fogo.
+          rig.root.rotation.y = lerpFacingRotation(
+            rig.root.rotation.y,
+            getFacingRotation(pos, RESOURCE_NODES.campfire),
+            0.1
+          );
+
           // Execute current idle animation behavior
           if (agent.idleAction === 'sit') {
             // Smoothly sit down on the ground
@@ -2424,8 +2495,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             rig.root.position.y = -0.42 * agent.idleSitTransition;
 
             // Fold legs forward in seated pose
-            rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, Math.PI / 2.2, 0.08);
-            rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, Math.PI / 2.2, 0.08);
+            rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, -Math.PI / 2.2, 0.08);
+            rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, -Math.PI / 2.2, 0.08);
             rig.leftLeg.rotation.z = -0.15 * agent.idleSitTransition;
             rig.rightLeg.rotation.z = 0.15 * agent.idleSitTransition;
 
@@ -2437,12 +2508,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             // Arms resting peacefully on lap/knees
             rig.leftArm.rotation.x = THREE.MathUtils.lerp(
               rig.leftArm.rotation.x,
-              0.62 + Math.sin(time * 1.5 + agent.idleSeed) * 0.02,
+              -(0.62 + Math.sin(time * 1.5 + agent.idleSeed) * 0.02),
               0.08
             );
             rig.rightArm.rotation.x = THREE.MathUtils.lerp(
               rig.rightArm.rotation.x,
-              0.62 + Math.sin(time * 1.5 + agent.idleSeed) * 0.02,
+              -(0.62 + Math.sin(time * 1.5 + agent.idleSeed) * 0.02),
               0.08
             );
             rig.leftArm.rotation.z = -0.12 * agent.idleSitTransition;
@@ -2481,8 +2552,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, 0, 0.08);
 
             // Arms dangle and sway naturally with body weight
-            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.06, 0.1);
-            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, 0.06, 0.1);
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.06, 0.1);
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, -0.06, 0.1);
             rig.leftArm.rotation.z = swayZ * 1.2 - 0.05;
             rig.rightArm.rotation.z = swayZ * 1.2 + 0.05;
           } else if (agent.idleAction === 'look_around') {
@@ -2515,9 +2586,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
 
             // One hand on hip in thoughtful observer pose
-            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.32, 0.08);
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.32, 0.08);
             rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.22, 0.08);
-            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, 0.04, 0.08);
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, -0.04, 0.08);
             rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.06, 0.08);
           } else if (agent.idleAction === 'warm_hands') {
             // Warming hands near the campfire heat
@@ -2527,8 +2598,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             rig.rightLeg.rotation.set(0, 0, 0);
 
             // Arms extended toward fire with subtle rubbing
-            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.82 + Math.sin(time * 2.5) * 0.02, 0.1);
-            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, 0.82 + Math.sin(time * 2.5) * 0.02, 0.1);
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -(0.82 + Math.sin(time * 2.5) * 0.02), 0.1);
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, -(0.82 + Math.sin(time * 2.5) * 0.02), 0.1);
             rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.16 + Math.sin(time * 6) * 0.025, 0.1);
             rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.16 - Math.sin(time * 6) * 0.025, 0.1);
 
@@ -2554,7 +2625,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               0.12
             );
             rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.42, 0.12);
-            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.05, 0.1);
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.05, 0.1);
             rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.06, 0.1);
 
             // Head tilts into the hand

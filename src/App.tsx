@@ -142,8 +142,16 @@ export default function App() {
     [rates]
   );
 
-  // AUTOMATIC TIME CYCLE (gerenciado pelo módulo GameClock)
-  useGameClock(setGameState, executeAutoDayAdvance);
+  // AUTOMATIC TIME CYCLE (gerenciado pelo módulo GameClock).
+  // Modais de decisão/leitura pausam o relógio: com o dia de
+  // 3 minutos, ler ajuda/história ou decidir construção/pesquisa
+  // não pode custar tempo de jogo. Evento, relatório da estação,
+  // intro, vitória e cinemática pausam pelo próprio GameState
+  // (ver isGameClockPaused). Painéis de jogo (tarefas, recursos,
+  // menu) não pausam — são controles, não leitura.
+  const isDecisionModalOpen =
+    isBuildingDrawerOpen || isTechTreeOpen || isHelpOpen || isStoryOpen;
+  useGameClock(setGameState, executeAutoDayAdvance, isDecisionModalOpen);
 
   // Descoberta de setores (Fase 4): a pedreira aparece no nível 2 da
   // vila e a argila, na era 3. O pedreiro é desbloqueado junto com a

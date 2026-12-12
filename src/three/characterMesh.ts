@@ -72,7 +72,11 @@ export function createCharacterMesh(villager: Villager): CharacterRig {
   addInkOutline(head, 1.05);
   root.add(head);
 
-  // Eyes (two black dots on the front face)
+  // Eyes (two black dots on the front face). A frente do rig é +Z:
+  // olhos em z positivo, coque em z negativo. Quem gira o aldeão
+  // (raiz) usa atan2(dx, dz); pitch negativo de braço/perna leva o
+  // membro para a frente, pitch positivo de tronco/cabeça inclina
+  // para a frente/baixo.
   const eyeGeo = new THREE.SphereGeometry(0.04, 12, 12);
   const leftEye = new THREE.Mesh(eyeGeo, eyeMaterial);
   leftEye.position.set(-0.09, 0.04, 0.29);

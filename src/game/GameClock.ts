@@ -159,19 +159,33 @@ export function getStepHoursForElapsed(
 /**
  * Estados em que o relógio não anda. O hook continua atualizando o
  * timestamp durante essas pausas, então retomar não acumula o tempo
- * gasto lendo a intro/evento ou assistindo à cinemática.
+ * gasto lendo a intro/evento/relatório ou assistindo à cinemática.
+ *
+ * `externalPaused` cobre os modais que vivem só na interface (não no
+ * GameState): construir, pesquisas, ajuda e história. Com o dia de
+ * 3 minutos, ler/decidir num modal não pode custar tempo de jogo.
  */
 export function isGameClockPaused(
   state: Pick<
     GameState,
-    'introSeen' | 'isGameOver' | 'isTimePaused' | 'activeEvent' | 'darknessCinematic'
-  >
+    | 'introSeen'
+    | 'isGameOver'
+    | 'isTimePaused'
+    | 'activeEvent'
+    | 'lastTurnReport'
+    | 'gameWon'
+    | 'darknessCinematic'
+  >,
+  externalPaused = false
 ): boolean {
   return Boolean(
-    !state.introSeen ||
+    externalPaused ||
+      !state.introSeen ||
       state.isGameOver ||
       state.isTimePaused ||
       state.activeEvent ||
+      state.lastTurnReport ||
+      state.gameWon ||
       state.darknessCinematic
   );
 }
@@ -229,12 +243,14 @@ export function checkMealCrossing(currentHour: number, nextHour: number) {
 export function processGameTimeTick(
   prev: GameState,
   onDayAdvance: (prev: GameState, remainingHour: number) => GameState,
-  elapsedMs: number = TICK_MS
+  elapsedMs: number = TICK_MS,
+  externalPaused = false
 ): GameState {
-  // Intro, game over, pausa manual, evento aberto e cinemática param o
-  // relógio. O hook renova o timestamp mesmo nestes ticks, portanto o
-  // tempo de leitura/espera não é acumulado para a retomada.
-  if (isGameClockPaused(prev)) return prev;
+  // Intro, game over, pausa manual, evento/relatório abertos,
+  // cinemática e modais de decisão/leitura param o relógio. O hook
+  // renova o timestamp mesmo nestes ticks, portanto o tempo de
+  // leitura/espera não é acumulado para a retomada (sem salto).
+  if (isGameClockPaused(prev, externalPaused)) return prev;
 
   const currentHour = prev.gameHour ?? 6.0;
   // O acelerador só vale dentro da noite. Se um save antigo (ou uma
@@ -358,15 +374,21 @@ export function toggleTimePause(prev: GameState): GameState {
  */
 export function useGameClock(
   setGameState: React.Dispatch<React.SetStateAction<GameState>>,
-  onDayAdvance: (prev: GameState, remainingHour: number) => GameState
+  onDayAdvance: (prev: GameState, remainingHour: number) => GameState,
+  externalPaused = false
 ): void {
   // O callback de avanço de dia muda quando as taxas de produção mudam.
   // Guardá-lo numa ref evita desmontar e recriar o intervalo a cada
-  // render — recriar o timer também atrasaria o próximo tick.
+  // render — recriar o timer também atrasaria o próximo tick. O mesmo
+  // vale para a pausa externa (modal aberto): ref, sem recriar timer.
   const onDayAdvanceRef = useRef(onDayAdvance);
   useEffect(() => {
     onDayAdvanceRef.current = onDayAdvance;
   }, [onDayAdvance]);
+  const externalPausedRef = useRef(externalPaused);
+  useEffect(() => {
+    externalPausedRef.current = externalPaused;
+  }, [externalPaused]);
 
   useEffect(() => {
     let lastTimestamp = performance.now();
@@ -381,7 +403,8 @@ export function useGameClock(
         processGameTimeTick(
           prev,
           (state, remainingHour) => onDayAdvanceRef.current(state, remainingHour),
-          measurement.elapsedMs
+          measurement.elapsedMs,
+          externalPausedRef.current
         )
       );
     }, TICK_MS);

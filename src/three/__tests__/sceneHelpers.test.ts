@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import {
   getNightEyeCount,
   getCollectYield,
+  getFacingRotation,
+  lerpFacingRotation,
   selectAutonomousWoodPile,
   NIGHT_EYE_MAX,
   isFixedSector,
@@ -97,5 +99,34 @@ describe('alvo da coleta autônoma', () => {
         { x: 0, z: 0 }
       )
     ).toBe(null);
+  });
+});
+
+describe('orientação do aldeão (frente = +Z)', () => {
+  const origin = { x: 0, z: 0 };
+
+  test('encarar +Z é yaw 0; +X é +90°; -Z é 180°; -X é -90°', () => {
+    expect(getFacingRotation(origin, { x: 0, z: 1 })).toBeCloseTo(0, 10);
+    expect(getFacingRotation(origin, { x: 1, z: 0 })).toBeCloseTo(Math.PI / 2, 10);
+    expect(Math.abs(getFacingRotation(origin, { x: 0, z: -1 }))).toBeCloseTo(Math.PI, 10);
+    expect(getFacingRotation(origin, { x: -1, z: 0 })).toBeCloseTo(-Math.PI / 2, 10);
+  });
+
+  test('sentado no anel da fogueira, o yaw aponta para o fogo', () => {
+    const campfire = { x: 0, z: -0.8 };
+    // Lado leste do anel: fogo a oeste -> yaw -90° (frente -X).
+    expect(getFacingRotation({ x: 2.1, z: -0.8 }, campfire)).toBeCloseTo(-Math.PI / 2, 10);
+    // Lado oeste do anel: fogo a leste -> yaw +90° (frente +X).
+    expect(getFacingRotation({ x: -2.1, z: -0.8 }, campfire)).toBeCloseTo(Math.PI / 2, 10);
+    // Lado sul do anel: fogo ao norte (-Z) -> yaw 180°.
+    expect(Math.abs(getFacingRotation({ x: 0, z: 1.3 }, campfire))).toBeCloseTo(Math.PI, 10);
+  });
+
+  test('interpola pelo menor arco, sem girar quase uma volta inteira', () => {
+    // De 171° para -171° o caminho curto passa por 180°, não por 0°.
+    const mid = lerpFacingRotation(3.0, -3.0, 0.5);
+    expect(Math.abs(mid)).toBeCloseTo(Math.PI, 10);
+    // Longe da virada, é a interpolação comum.
+    expect(lerpFacingRotation(0, Math.PI / 2, 0.5)).toBeCloseTo(Math.PI / 4, 10);
   });
 });

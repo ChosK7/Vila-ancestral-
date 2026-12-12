@@ -147,6 +147,22 @@ describe('dia de 3 minutos', () => {
       state({ isGameOver: true }),
       state({ isTimePaused: true }),
       state({ activeEvent: FIRST_NIGHT_EVENT }),
+      state({
+        lastTurnReport: {
+          turn: 2,
+          year: 1,
+          season: 'Primavera',
+          foodProduced: 5,
+          foodConsumed: 3,
+          woodProduced: 1,
+          stoneProduced: 0,
+          clayProduced: 0,
+          knowledgeProduced: 1,
+          completedBuildings: [],
+          populationChange: 0,
+        },
+      }),
+      state({ gameWon: true }),
       state({ darknessCinematic: true }),
     ];
 
@@ -154,6 +170,16 @@ describe('dia de 3 minutos', () => {
       expect(isGameClockPaused(paused)).toBe(true);
       expect(processGameTimeTick(paused, noopDayAdvance, 60_000)).toBe(paused);
     }
+
+    // Modal de decisão/leitura aberto na interface (construir,
+    // pesquisas, ajuda, história): pausa externa, mesmo mecanismo.
+    const reading = state({ gameHour: 12 });
+    expect(isGameClockPaused(reading, true)).toBe(true);
+    expect(processGameTimeTick(reading, noopDayAdvance, 60_000, true)).toBe(reading);
+    expect(isGameClockPaused(reading, false)).toBe(false);
+    expect(
+      processGameTimeTick(reading, noopDayAdvance, 200, false).gameHour
+    ).toBeGreaterThan(12);
 
     // O hook renova a referência a cada chamada, mesmo pausado; depois
     // de 10 s de leitura, o próximo tick mede só os 200 ms seguintes.
