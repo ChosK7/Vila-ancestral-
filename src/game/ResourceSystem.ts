@@ -2,22 +2,26 @@ import { GameState, Resources, Technology, Villager } from '../types/game';
 
 /**
  * Rendimento da coleta contínua em tempo real (o ciclo de gesto de
- * ~4 s + ida e volta ao armazenamento), reequilibrado para o dia de
- * 3 minutos.
+ * ~4 s + ida e volta ao armazenamento), no modelo de ritmo aprovado
+ * por Carlos em 2026-12-12: chegar à fase 10 em ~30h reais, ou seja
+ * 600 dias de jogo (dia de 3 min).
  *
- * Com o dia 5x mais curto em tempo real, um aldeão completa só
- * ~4-5 ciclos por dia de jogo (antes eram ~20-25): o rendimento por
- * ciclo sobe em vez de encurtar o gesto, para a animação continuar
- * legível. Comida rende 2 porque a produção diária do agricultor já
- * cobre as refeições com folga; madeira/pedra/argila rendem 3.
+ * A coleta total por aldeão/dia por ferramenta é: pedra 3, pedra
+ * polida 4, cobre 7, bronze 10, ferro 14. Os tiers de ferramenta,
+ * o aprendizado (+25%) e o mestre (+50%) entram nas fases deles;
+ * por enquanto valem os números base. Com ~4-5 ciclos por dia de
+ * jogo, cada ciclo deposita 1 e a produção diária (bases em
+ * calculateProductionRates) completa o total — sem somar duas
+ * rendas cheias, que era o que fazia um lenhador render ~17
+ * madeiras/dia e o jogo acabar em poucas horas.
  * Isto NÃO muda a coleta da abertura (pilhas/arbustos designados e
- * autônomos), que continua como foi calculada para a fogueira de 8.
+ * autônomos), que continua como foi calculada para a fogueira.
  */
 export const WORK_GATHER_YIELD = {
-  food: 2,
-  wood: 3,
-  stone: 3,
-  clay: 3,
+  food: 1,
+  wood: 1,
+  stone: 1,
+  clay: 1,
 } as const;
 
 export type WorkGatherResource = keyof typeof WORK_GATHER_YIELD;
@@ -71,20 +75,26 @@ export function calculateProductionRates(
       !v.trait?.bonusJob || v.trait.bonusJob === v.job ? v.trait?.multiplier || 1 : 1;
     const moraleMult = v.morale >= 80 ? 1.15 : v.morale <= 40 ? 0.8 : 1;
 
+    // Bases do modelo de ritmo de 30h (600 dias de jogo): somadas à
+    // coleta em tempo real (~4-5 ciclos/dia de 1 por ciclo), o total
+    // por aldeão fica na ordem da coleta por ferramenta aprovada
+    // (pedra 3/dia no início). O agricultor tem base maior porque a
+    // comida é o gasto constante das refeições. Tiers de ferramenta,
+    // aprendizado e mestre multiplicam isto nas fases deles.
     if (v.job === 'farmer') {
-      const base = 6 + longhouseBonus;
+      const base = 3 + longhouseBonus;
       foodProduced += base * (1 + sicklesBonus + wellBonus) * seasonFarmMultiplier * traitMult * moraleMult;
     } else if (v.job === 'lumberjack') {
-      const base = 5 + longhouseBonus;
+      const base = 1 + longhouseBonus;
       woodProduced += base * traitMult * moraleMult;
     } else if (v.job === 'quarryman') {
-      const base = 4 + longhouseBonus;
+      const base = 1 + longhouseBonus;
       stoneProduced += base * traitMult * moraleMult;
     } else if (v.job === 'potter') {
-      const base = 4 + longhouseBonus;
+      const base = 1 + longhouseBonus;
       clayProduced += base * traitMult * moraleMult;
     } else if (v.job === 'elder') {
-      const base = 3 + longhouseBonus;
+      const base = 1 + longhouseBonus;
       knowledgeProduced += base * (1 + tabletsBonus) * schoolBonus * traitMult * moraleMult;
     }
   });

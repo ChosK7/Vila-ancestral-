@@ -6,7 +6,7 @@
  * 3 minutos reais (180 segundos); 1 hora de jogo = 7,5 segundos reais.
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { GameState } from '../types/game';
 import { processMealConsumption } from './ResourceSystem';
 import { updateVillagerWorkStatus } from './ScheduleSystem';
@@ -20,6 +20,14 @@ export const GAME_HOURS_PER_DAY = 24;
 export const TICK_MS = 200;
 export const GAME_HOURS_PER_SECOND = GAME_HOURS_PER_DAY / REAL_DAY_DURATION_SECONDS; // 24 / 180 = 0.1333333333
 export const STEP_HOURS_PER_TICK = GAME_HOURS_PER_SECOND * (TICK_MS / 1000); // 0.02666666666666667
+/**
+ * Teto do tempo real contado em um único tick. O timer pode atrasar
+ * (celular ocupado, navegador lento ou aba em segundo plano), e esse
+ * atraso precisa ser compensado para o dia durar 3 minutos reais —
+ * mas voltar de uma aba esquecida não pode fazer o relógio saltar
+ * horas de uma vez e encontrar a vila morta.
+ */
+export const MAX_ELAPSED_MS_PER_TICK = 1000;
 
 /** A noite acelerável vai das 21:30 ao amanhecer, às 06:00. */
 export const NIGHT_START_HOUR = 21.5;
@@ -108,6 +116,66 @@ export function getStepHoursPerTick(): number {
   return STEP_HOURS_PER_TICK;
 }
 
+/** Limita o tempo real que um tick pode converter em tempo de jogo. */
+export function clampElapsedMs(elapsedMs: number): number {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
+  return Math.min(elapsedMs, MAX_ELAPSED_MS_PER_TICK);
+}
+
+export interface TickElapsedMeasurement {
+  elapsedMs: number;
+  /** Nova referência para o próximo tick, mesmo se este foi pausado. */
+  lastTimestamp: number;
+}
+
+/**
+ * Mede o tempo desde o tick anterior e já devolve a nova referência.
+ * O hook atualiza essa referência em toda chamada — inclusive quando o
+ * estado está pausado — para leitura/espera não virar um salto depois.
+ */
+export function measureTickElapsedMs(
+  previousTimestamp: number,
+  currentTimestamp: number
+): TickElapsedMeasurement {
+  return {
+    elapsedMs: Math.max(0, currentTimestamp - previousTimestamp),
+    lastTimestamp: currentTimestamp,
+  };
+}
+
+/**
+ * Converte tempo real decorrido em horas de jogo. Sem aceleração, um
+ * tick atrasado de 1000 ms avança exatamente 5x o passo nominal de
+ * 200 ms; com a fogueira alta, a taxa é multiplicada por 3.
+ */
+export function getStepHoursForElapsed(
+  elapsedMs: number,
+  accelerated = false
+): number {
+  const multiplier = accelerated ? NIGHT_ACCELERATION_MULTIPLIER : 1;
+  return (clampElapsedMs(elapsedMs) / 1000) * GAME_HOURS_PER_SECOND * multiplier;
+}
+
+/**
+ * Estados em que o relógio não anda. O hook continua atualizando o
+ * timestamp durante essas pausas, então retomar não acumula o tempo
+ * gasto lendo a intro/evento ou assistindo à cinemática.
+ */
+export function isGameClockPaused(
+  state: Pick<
+    GameState,
+    'introSeen' | 'isGameOver' | 'isTimePaused' | 'activeEvent' | 'darknessCinematic'
+  >
+): boolean {
+  return Boolean(
+    !state.introSeen ||
+      state.isGameOver ||
+      state.isTimePaused ||
+      state.activeEvent ||
+      state.darknessCinematic
+  );
+}
+
 /**
  * Avança a hora do jogo respeitando o ciclo de 24 horas.
  *
@@ -160,21 +228,38 @@ export function checkMealCrossing(currentHour: number, nextHour: number) {
  */
 export function processGameTimeTick(
   prev: GameState,
-  onDayAdvance: (prev: GameState, remainingHour: number) => GameState
+  onDayAdvance: (prev: GameState, remainingHour: number) => GameState,
+  elapsedMs: number = TICK_MS
 ): GameState {
-  if (prev.isGameOver || prev.isTimePaused) return prev;
-
-  // Abertura (Fase 4): o relógio fica parado enquanto a introdução está
-  // aberta — o jogador não perde o tempo do dia lendo a história.
-  // O tempo só anda depois que ele fecha a introdução e começa a jogar.
-  if (!prev.introSeen) return prev;
+  // Intro, game over, pausa manual, evento aberto e cinemática param o
+  // relógio. O hook renova o timestamp mesmo nestes ticks, portanto o
+  // tempo de leitura/espera não é acumulado para a retomada.
+  if (isGameClockPaused(prev)) return prev;
 
   const currentHour = prev.gameHour ?? 6.0;
   // O acelerador só vale dentro da noite. Se um save antigo (ou uma
   // ativação da noite anterior) trouxer a flag ligada de dia, ela é
   // limpa sem acelerar nada — não acumula para a noite seguinte.
   const accelerated = Boolean(prev.nightAccelerated) && isNightHour(currentHour);
-  const step = STEP_HOURS_PER_TICK * (accelerated ? NIGHT_ACCELERATION_MULTIPLIER : 1);
+
+  // O avanço é proporcional ao tempo real decorrido (com teto de 1 s),
+  // não um passo fixo por chamada do timer. Se o tick acelerado cruza
+  // o amanhecer, só o trecho até as 06:00 roda a 3x; o restante do
+  // tempo real já anda na velocidade normal do dia que começa.
+  const baseStep = getStepHoursForElapsed(elapsedMs);
+  let step = baseStep;
+  if (accelerated) {
+    const hoursUntilDawn =
+      currentHour >= NIGHT_START_HOUR
+        ? GAME_HOURS_PER_DAY - currentHour + DAWN_HOUR
+        : DAWN_HOUR - currentHour;
+    const acceleratedStep = baseStep * NIGHT_ACCELERATION_MULTIPLIER;
+    step =
+      acceleratedStep <= hoursUntilDawn
+        ? acceleratedStep
+        : hoursUntilDawn +
+          (baseStep - hoursUntilDawn / NIGHT_ACCELERATION_MULTIPLIER);
+  }
   const { nextHour, wrapped, remainingHour } = advanceGameHour(currentHour, step);
 
   // Se completou 24h, dispara o avanço automático de turno/dia
@@ -229,8 +314,8 @@ export function processGameTimeTick(
   if (firstNight === 'darkness-gameover') {
     // A derrota não é instantânea: começa a cinemática da escuridão
     // (o breu cobre a vila e olhos vermelhos brilham) e só depois dela
-    // o jogo marca o game over. O relógio continua andando por trás da
-    // cena, mas a primeira noite já está resolvida e não dispara de novo.
+    // o jogo marca o game over. O relógio fica pausado durante a cena,
+    // e a primeira noite já está resolvida e não dispara de novo.
     return {
       ...baseState,
       darknessCinematic: true,
@@ -275,11 +360,32 @@ export function useGameClock(
   setGameState: React.Dispatch<React.SetStateAction<GameState>>,
   onDayAdvance: (prev: GameState, remainingHour: number) => GameState
 ): void {
+  // O callback de avanço de dia muda quando as taxas de produção mudam.
+  // Guardá-lo numa ref evita desmontar e recriar o intervalo a cada
+  // render — recriar o timer também atrasaria o próximo tick.
+  const onDayAdvanceRef = useRef(onDayAdvance);
   useEffect(() => {
+    onDayAdvanceRef.current = onDayAdvance;
+  }, [onDayAdvance]);
+
+  useEffect(() => {
+    let lastTimestamp = performance.now();
     const timer = setInterval(() => {
-      setGameState((prev) => processGameTimeTick(prev, onDayAdvance));
+      const measurement = measureTickElapsedMs(lastTimestamp, performance.now());
+      // Renova a referência antes de processar, inclusive se o estado
+      // estiver pausado: assim pausas não acumulam tempo para depois.
+      // Se o próprio timer atrasou, o decorrido compensa o atraso (com
+      // o teto aplicado dentro de processGameTimeTick).
+      lastTimestamp = measurement.lastTimestamp;
+      setGameState((prev) =>
+        processGameTimeTick(
+          prev,
+          (state, remainingHour) => onDayAdvanceRef.current(state, remainingHour),
+          measurement.elapsedMs
+        )
+      );
     }, TICK_MS);
 
     return () => clearInterval(timer);
-  }, [setGameState, onDayAdvance]);
+  }, [setGameState]);
 }

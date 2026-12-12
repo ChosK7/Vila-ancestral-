@@ -104,9 +104,9 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
   {
     id: 'mission-food-1',
     title: 'Sustento dos Primeiros Colonos',
-    description: 'Acumule 25 feixes de Trigo para nutrir os aldeões sem risco de fome.',
+    description: 'Acumule 15 feixes de Trigo para nutrir os aldeões sem risco de fome.',
     category: 'food',
-    target: 25,
+    target: 15,
     progress: 0,
     rewardText: '+30 XP, +10 Conhecimento',
     rewardXP: 30,
@@ -117,9 +117,9 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
   {
     id: 'mission-wood-1',
     title: 'Reserva Madeireira para Abrigos',
-    description: 'Derrube troncos e atinja 25 de Madeira para preparar novas construções.',
+    description: 'Derrube troncos e atinja 6 de Madeira para preparar novas construções.',
     category: 'wood',
-    target: 25,
+    target: 6,
     progress: 0,
     rewardText: '+35 XP, Desbloqueia Construtor 🔨',
     rewardXP: 35,
@@ -130,9 +130,9 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
   {
     id: 'mission-stone-1',
     title: 'Mineração Primária',
-    description: 'Extraia 12 blocos de Pedra pura da encosta rochosa.',
+    description: 'Extraia 4 blocos de Pedra pura da encosta rochosa.',
     category: 'stone',
-    target: 12,
+    target: 4,
     progress: 0,
     rewardText: '+40 XP, +15 Conhecimento',
     rewardXP: 40,
@@ -142,6 +142,11 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
   },
 ];
 
+// Custos no modelo de ritmo de 30h aprovado por Carlos em
+// 2026-12-12 (600 dias de jogo até a fase 10): as construções
+// grandes escalam para o arco longo, combinando com a coleta por
+// aldeão/dia por ferramenta (pedra 3, polida 4, cobre 7, bronze
+// 10, ferro 14). A cabana mantém 20 madeiras — é a meta da fase 2.
 export const INITIAL_BUILDINGS: Record<string, Building> = {
   // Moradias
   hut: {
@@ -165,7 +170,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Casa Circular de Pedra',
     description: 'Habitação resistente de blocos de calcário seco com teto de colmo espesso. Dá conforto e estabilidade térmica.',
     category: 'housing',
-    cost: { wood: 25, stone: 30 },
+    cost: { wood: 40, stone: 50 },
     requiredEra: 2,
     requiredTech: 'circular_masonry',
     count: 0,
@@ -180,7 +185,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Casa Longa Comunitária',
     description: 'Sede central da vila onde anciãos se reúnem com mapas e as tarefas são formalmente distribuídas.',
     category: 'housing',
-    cost: { wood: 65, stone: 45, clay: 25 },
+    cost: { wood: 120, stone: 90, clay: 50 },
     requiredEra: 3,
     requiredTech: 'division_of_labor',
     count: 0,
@@ -196,7 +201,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Complexo Residencial de Adobe',
     description: 'Bairro planejado de casas de tijolos cozidos com terraços e pátios internos.',
     category: 'housing',
-    cost: { wood: 40, stone: 80, clay: 70 },
+    cost: { wood: 80, stone: 160, clay: 140 },
     requiredEra: 4,
     requiredTech: 'urban_planning',
     count: 0,
@@ -213,11 +218,11 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Silo & Celeiro de Grãos',
     description: 'Estrutura elevada que protege feixes de trigo colhidos contra roedores e umidade.',
     category: 'production',
-    cost: { wood: 30, stone: 15 },
+    cost: { wood: 50, stone: 30 },
     requiredEra: 1,
     requiredTech: 'basketry',
     count: 0,
-    benefitsDescription: '+100 capacidade máxima de alimentos e previne perdas',
+    benefitsDescription: '+200 capacidade de alimentos, +150 de madeira, pedra e argila; previne perdas',
     icon: 'granary',
     constructionTurnsTotal: 1,
     constructionTurnsLeft: 0,
@@ -227,7 +232,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Almofarizes & Moenda de Grãos',
     description: 'Estações de pedra onde farinha fina é pilada diariamente. Multiplica o valor calórico do trigo.',
     category: 'production',
-    cost: { stone: 35 },
+    cost: { stone: 60 },
     requiredEra: 2,
     requiredTech: 'mortar_pestle',
     count: 0,
@@ -241,7 +246,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Poço Circular de Água Fresca',
     description: 'Poço profundo revestido de pedras que irriga os campos próximos e sacia a sede da aldeia.',
     category: 'production',
-    cost: { wood: 15, stone: 40 },
+    cost: { wood: 30, stone: 70 },
     requiredEra: 2,
     requiredTech: 'basic_irrigation',
     count: 0,
@@ -255,7 +260,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Fossa de Cozimento & Caldeirão',
     description: 'Círculo de pedras quentes e fogueira comunitária onde o pão e sopas quentes são partilhados.',
     category: 'production',
-    cost: { wood: 20, stone: 25 },
+    cost: { wood: 40, stone: 50 },
     requiredEra: 2,
     requiredTech: 'circular_masonry',
     count: 0,
@@ -270,7 +275,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Olaria & Forno de Argila',
     description: 'Forno de alta temperatura para cozer vasos de armazenamento, telhas e tijolos de argila.',
     category: 'production',
-    cost: { wood: 35, clay: 35 },
+    cost: { wood: 60, clay: 60 },
     requiredEra: 2,
     requiredTech: 'pottery',
     count: 0,
@@ -284,7 +289,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Escola de Escribas & Registros',
     description: 'Local onde escribas talham marcas em tábuas de argila úmida para registrar estoques e astronomia.',
     category: 'production',
-    cost: { wood: 30, stone: 30, clay: 45 },
+    cost: { wood: 60, stone: 60, clay: 90 },
     requiredEra: 3,
     requiredTech: 'clay_tablets',
     count: 0,
@@ -300,7 +305,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Muralhas Ciclópicas e Portão',
     description: 'Muralhas maciças de blocos talhados com andaimes de madeira e guaritas com arqueiros.',
     category: 'defense',
-    cost: { wood: 50, stone: 90 },
+    cost: { wood: 120, stone: 220 },
     requiredEra: 3,
     requiredTech: 'stone_fortifications',
     count: 0,
@@ -314,7 +319,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Guindastes e Roldanas de Madeira',
     description: 'Engenhosas vigas e roldanas de corda que içam blocos de várias toneladas com facilidade.',
     category: 'production',
-    cost: { wood: 60, stone: 30, clay: 20 },
+    cost: { wood: 120, stone: 60, clay: 40 },
     requiredEra: 4,
     requiredTech: 'pulleys_cranes',
     count: 0,
@@ -329,7 +334,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'O Grande Zigurate (Maravilha)',
     description: 'Pirâmide monumental em terraços que toca as nuvens. O ápice da civilização e da glória da sua cidade!',
     category: 'wonder',
-    cost: { wood: 100, stone: 200, clay: 150, knowledge: 80 },
+    cost: { wood: 400, stone: 800, clay: 600, knowledge: 300 },
     requiredEra: 4,
     requiredTech: 'monumental_architecture',
     count: 0,
@@ -783,7 +788,7 @@ export const INITIAL_STATE: GameState = {
   autoAssignIdle: true,
   // Ritmo aprovado: o dia de jogo dura 3 minutos reais, então o dia 1
   // começa às 06:00. Das 06:00 às 21:30 são 15,5 horas de jogo, cerca
-  // de 116 segundos reais para recolher as 8 madeiras da fogueira
+  // de 116 segundos reais para recolher as 6 madeiras da fogueira
   // (incluindo os 4 s do acordar). Começar às 15:30 daria só ~45 s.
   gameHour: 6.0,
   isTimePaused: false,
@@ -811,10 +816,10 @@ export const INITIAL_STATE: GameState = {
     knowledge: 0,
   },
   maxStorage: {
-    food: 100,
-    wood: 100,
-    stone: 80,
-    clay: 80,
+    food: 200,
+    wood: 200,
+    stone: 200,
+    clay: 200,
   },
   villagers: INITIAL_VILLAGERS,
   buildings: INITIAL_BUILDINGS,

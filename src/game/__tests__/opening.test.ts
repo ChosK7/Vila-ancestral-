@@ -10,10 +10,10 @@ function dayOneState(overrides: Partial<GameState>): GameState {
 }
 
 describe('acender a primeira fogueira', () => {
-  test('custa 8 madeiras', () => {
-    expect(CAMPFIRE_WOOD_COST).toBe(8);
-    expect(canLightCampfire(8)).toBe(true);
-    expect(canLightCampfire(7)).toBe(false);
+  test('custa 6 madeiras', () => {
+    expect(CAMPFIRE_WOOD_COST).toBe(6);
+    expect(canLightCampfire(6)).toBe(true);
+    expect(canLightCampfire(5)).toBe(false);
     expect(canLightCampfire(0)).toBe(false);
   });
 
@@ -103,7 +103,7 @@ describe('tick do relógio na noite 1', () => {
 describe('início da manhã e introdução', () => {
   test('o jogo começa às 06:00, com o dia pela frente', () => {
     // Dia de 3 min: das 06:00 às 21:30 são ~116 s reais para juntar
-    // as 8 madeiras da fogueira. Às 15:30 seriam só ~45 s.
+    // as 6 madeiras da fogueira. Às 15:30 seriam só ~45 s.
     expect(INITIAL_STATE.gameHour).toBe(6.0);
     expect(INITIAL_STATE.resources.wood).toBe(0);
     expect(INITIAL_STATE.nightAccelerated).toBe(false);

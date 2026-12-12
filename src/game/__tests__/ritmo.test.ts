@@ -5,7 +5,11 @@ import {
   canAccelerateNight,
   GAME_HOURS_PER_SECOND,
   getNightAccelerationCost,
+  getStepHoursForElapsed,
+  isGameClockPaused,
   isNightHour,
+  MAX_ELAPSED_MS_PER_TICK,
+  measureTickElapsedMs,
   NIGHT_ACCELERATION_MULTIPLIER,
   processGameTimeTick,
   REAL_DAY_DURATION_SECONDS,
@@ -54,6 +58,109 @@ describe('dia de 3 minutos', () => {
       10
     );
     expect(fast.nightAccelerated).toBe(true);
+  });
+
+  test('tick atrasado compensa pelo tempo real: 1000 ms avança 5x o passo de 200 ms', () => {
+    const nominal = processGameTimeTick(state({ gameHour: 12 }), noopDayAdvance, 200);
+    const delayed = processGameTimeTick(state({ gameHour: 12 }), noopDayAdvance, 1000);
+
+    expect(getStepHoursForElapsed(1000)).toBeCloseTo(
+      getStepHoursForElapsed(200) * 5,
+      10
+    );
+    expect((delayed.gameHour ?? 0) - 12).toBeCloseTo(
+      ((nominal.gameHour ?? 0) - 12) * 5,
+      10
+    );
+  });
+
+  test('tempo decorrido tem teto de 1000 ms por tick', () => {
+    expect(MAX_ELAPSED_MS_PER_TICK).toBe(1000);
+    const capped = processGameTimeTick(state({ gameHour: 12 }), noopDayAdvance, 60_000);
+    const oneSecond = processGameTimeTick(state({ gameHour: 12 }), noopDayAdvance, 1000);
+    expect(capped.gameHour).toBeCloseTo(oneSecond.gameHour ?? 0, 10);
+  });
+
+  test('aceleração noturna multiplica a taxa baseada no tempo real', () => {
+    const normal = processGameTimeTick(state({ gameHour: 22 }), noopDayAdvance, 1000);
+    const fast = processGameTimeTick(
+      state({ gameHour: 22, nightAccelerated: true }),
+      noopDayAdvance,
+      1000
+    );
+
+    expect((fast.gameHour ?? 0) - 22).toBeCloseTo(
+      ((normal.gameHour ?? 0) - 22) * NIGHT_ACCELERATION_MULTIPLIER,
+      10
+    );
+    expect(fast.nightAccelerated).toBe(true);
+  });
+
+  test('tick grande cruza refeição e virada do dia corretamente', () => {
+    const lunch = processGameTimeTick(
+      state({
+        gameHour: 11.9,
+        resources: { ...INITIAL_STATE.resources, food: 10 },
+      }),
+      noopDayAdvance,
+      1000
+    );
+    expect(lunch.gameHour).toBeGreaterThan(12);
+    expect(lunch.resources.food).toBe(9);
+
+    let remainingHour = -1;
+    let stateAtWrap: GameState | null = null;
+    processGameTimeTick(
+      state({ gameHour: 23.95, nightAccelerated: true }),
+      (prev, remaining) => {
+        stateAtWrap = prev;
+        remainingHour = remaining;
+        return { ...prev, gameHour: remaining, turn: prev.turn + 1 };
+      },
+      1000
+    );
+    expect(stateAtWrap!.nightAccelerated).toBe(true);
+    expect(remainingHour).toBeCloseTo(0.35, 10);
+  });
+
+  test('ao cruzar o amanhecer, só o trecho até 06:00 roda acelerado', () => {
+    const dawn = processGameTimeTick(
+      state({
+        gameHour: 5.9,
+        nightAccelerated: true,
+        resources: { ...INITIAL_STATE.resources, food: 10 },
+      }),
+      noopDayAdvance,
+      1000
+    );
+
+    // 0,1 h até amanhecer a 3x consome 0,25 s reais; os 0,75 s
+    // restantes avançam 0,1 h na velocidade normal: 05:54 -> 06:06.
+    expect(dawn.gameHour).toBeCloseTo(6.1, 10);
+    expect(dawn.nightAccelerated).toBe(false);
+    expect(dawn.resources.food).toBe(9); // café da manhã das 06:00
+  });
+
+  test('pausas não acumulam tempo para a retomada', () => {
+    const pausedStates = [
+      state({ introSeen: false }),
+      state({ isGameOver: true }),
+      state({ isTimePaused: true }),
+      state({ activeEvent: FIRST_NIGHT_EVENT }),
+      state({ darknessCinematic: true }),
+    ];
+
+    for (const paused of pausedStates) {
+      expect(isGameClockPaused(paused)).toBe(true);
+      expect(processGameTimeTick(paused, noopDayAdvance, 60_000)).toBe(paused);
+    }
+
+    // O hook renova a referência a cada chamada, mesmo pausado; depois
+    // de 10 s de leitura, o próximo tick mede só os 200 ms seguintes.
+    let measurement = measureTickElapsedMs(0, 10_000);
+    expect(measurement.lastTimestamp).toBe(10_000);
+    measurement = measureTickElapsedMs(measurement.lastTimestamp, 10_200);
+    expect(measurement.elapsedMs).toBe(200);
   });
 });
 
@@ -157,6 +264,29 @@ describe('acelerar a noite mantendo a fogueira alta', () => {
     expect(resolved.activeEvent?.id).toBe('first_night_eyes');
     expect(resolved.firstNightResolved).toBe(true);
 
+    // Mesmo um tick atrasado de 1 s, maior que o passo antigo, resolve
+    // a primeira noite ao cruzar as 21:30 — com e sem fogueira.
+    const delayedWithFire = processGameTimeTick(
+      state({ turn: 1, gameHour: 21.4, firstNightResolved: false }),
+      noopDayAdvance,
+      1000
+    );
+    expect(delayedWithFire.gameHour).toBeGreaterThan(21.5);
+    expect(delayedWithFire.activeEvent?.id).toBe('first_night_eyes');
+
+    const delayedWithoutFire = processGameTimeTick(
+      state({
+        turn: 1,
+        gameHour: 21.4,
+        campfireLit: false,
+        firstNightResolved: false,
+      }),
+      noopDayAdvance,
+      1000
+    );
+    expect(delayedWithoutFire.darknessCinematic).toBe(true);
+    expect(delayedWithoutFire.firstNightResolved).toBe(true);
+
     // Com o evento aberto, não acelera por cima dele.
     expect(canAccelerateNight(resolved)).toBe(false);
     expect(
@@ -191,24 +321,27 @@ describe('acelerar a noite mantendo a fogueira alta', () => {
   });
 });
 
-describe('coleta contínua reequilibrada para o dia de 3 min', () => {
-  test('rendimento por ciclo sobe (gesto continua de ~4 s)', () => {
-    expect(WORK_GATHER_YIELD).toEqual({ food: 2, wood: 3, stone: 3, clay: 3 });
+describe('coleta no modelo de ritmo de 30h (600 dias de jogo)', () => {
+  test('rendimento por ciclo é 1 (gesto continua de ~4 s)', () => {
+    expect(WORK_GATHER_YIELD).toEqual({ food: 1, wood: 1, stone: 1, clay: 1 });
   });
 
-  test('comida: produção diária do agricultor cobre as 3 refeições', () => {
+  test('comida: produção diária + coleta em tempo real cobrem as 3 refeições', () => {
     // 2 aldeões: cada refeição custa 1, são 3 de comida por dia.
     expect(calculateMealFoodCost(2)).toBe(1);
     const dailyMeals = calculateMealFoodCost(2) * 3;
     expect(dailyMeals).toBe(3);
 
-    // Primavera (início): Enki agricultor produz bem mais que 3/dia,
-    // antes mesmo de contar a coleta em tempo real (+2 por ciclo).
+    // Primavera (início): a produção diária do Enki agricultor já
+    // passa das 3 refeições, antes da coleta em tempo real.
     const spring = calculateProductionRates(INITIAL_STATE);
     expect(spring.foodProduced).toBeGreaterThan(dailyMeals);
 
-    // Inverno é o pior caso da fazenda — ainda cobre as refeições.
+    // Inverno é o pior caso da fazenda: a produção diária aperta,
+    // mas somada à coleta em tempo real (~4 ciclos/dia de 1) ainda
+    // cobre as refeições dos 2 aldeões.
     const winter = calculateProductionRates({ ...INITIAL_STATE, seasonIndex: 3 });
-    expect(winter.foodProduced).toBeGreaterThanOrEqual(dailyMeals);
+    const winterTotal = winter.foodProduced + 4 * WORK_GATHER_YIELD.food;
+    expect(winterTotal).toBeGreaterThanOrEqual(dailyMeals);
   });
 });

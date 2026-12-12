@@ -2019,8 +2019,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.body.rotation.x = 0;
 
           // Deposit to storage
-          // Rendimento reequilibrado para o dia de 3 min (ver
-          // WORK_GATHER_YIELD): menos ciclos por dia, mais por ciclo.
+          // Modelo de ritmo de 30h (ver WORK_GATHER_YIELD): 1 por
+          // ciclo depositado; a produção diária completa o total.
           if (agent.villager.job === 'farmer') {
             onVillagerGathersRef.current?.('food', WORK_GATHER_YIELD.food);
           } else if (agent.villager.job === 'lumberjack') {

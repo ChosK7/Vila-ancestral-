@@ -90,14 +90,14 @@ describe('coleta e aldeões', () => {
     state.villagers.forEach((v) => {
       v.morale = 50;
     });
-    // Enki é agricultor com traço de agricultor: 6 * 1,25 (primavera) * 1,25 = 9.
+    // Enki é agricultor com traço de agricultor: 3 * 1,25 (primavera) * 1,25 = 5.
     const farmerRates = calculateProductionRates(state);
-    expect(farmerRates.foodProduced).toBe(9);
-    // Mesmo aldeão como lenhador não leva o bônus de agricultor: 5.
+    expect(farmerRates.foodProduced).toBe(5);
+    // Mesmo aldeão como lenhador não leva o bônus de agricultor: 1.
     state.villagers[0].job = 'lumberjack';
     state.villagers[1].job = 'idle';
     const lumberRates = calculateProductionRates(state);
-    expect(lumberRates.wood).toBe(5);
+    expect(lumberRates.wood).toBe(1);
   });
 
   test('aldeão sem expediente não produz', () => {
