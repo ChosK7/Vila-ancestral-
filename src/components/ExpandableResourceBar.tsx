@@ -65,7 +65,7 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           <span>🌾</span>
           <strong className="font-mono">{Math.floor(resources.food)}</strong>
         </span>
-        <span className="text-stone-300">·</span>
+        <span className={isExpanded ? 'text-[#C9A227]' : 'text-stone-300'}>·</span>
         <span className="flex items-center gap-1">
           <span>🪵</span>
           <strong className="font-mono">{Math.floor(resources.wood)}</strong>
@@ -74,16 +74,16 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
             aldeões/capacidade ficam no painel expandido. Sem isso o
             cabeçalho não cabe em 360 px e o relógio e o menu ⋯ cortam. */}
         <span className="hidden sm:flex items-center gap-1.5">
-          <span className="text-stone-300">·</span>
+          <span className={isExpanded ? 'text-[#C9A227]' : 'text-stone-300'}>·</span>
           <span className="flex items-center gap-1">
             <span>🪨</span>
             <strong className="font-mono">{Math.floor(resources.stone)}</strong>
           </span>
         </span>
         <span className="hidden sm:flex items-center gap-1.5">
-          <span className="text-stone-300">·</span>
+          <span className={isExpanded ? 'text-[#C9A227]' : 'text-stone-300'}>·</span>
           <span className="flex items-center gap-1">
-            <Users size={12} className="text-amber-800" />
+            <Users size={12} className={isExpanded ? 'text-[#E5B84B]' : 'text-amber-800'} />
             <strong className="font-mono">{villagers.length}/{housingCap}</strong>
           </span>
         </span>
@@ -92,7 +92,7 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           <span>Recursos</span>
           {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </span>
-        <span className="sm:hidden text-[#78350F]">
+        <span className={`sm:hidden ${isExpanded ? 'text-[#F5E6C8]' : 'text-[#78350F]'}`}>
           {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </span>
       </button>

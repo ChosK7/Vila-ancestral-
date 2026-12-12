@@ -569,7 +569,13 @@ export default function App() {
       />
 
       {/* 2. TOP SINGLE LINE HEADER: "apenas uma linha superior com: Nome do jogador. Barra de recursos expansível ao clicar para recursos que não aparecem." */}
-      <header className="fixed top-0 left-0 right-0 z-30 h-14 bg-[#F5EAD9]/95 backdrop-blur-md border-b-3 border-[#33261D] px-2 sm:px-5 flex items-center justify-between gap-1 shadow-md">
+      <header
+        className={`fixed top-0 left-0 right-0 z-30 h-14 backdrop-blur-md border-b-3 px-2 sm:px-5 flex items-center justify-between gap-1 transition-colors ${
+          isNightHour(gameState.gameHour ?? 15.0)
+            ? 'bg-[#F5EAD9] border-[#C9A227] shadow-[0_3px_14px_rgba(0,0,0,0.55)]'
+            : 'bg-[#F5EAD9]/95 border-[#33261D] shadow-md'
+        }`}
+      >
         {/* Left: Player Name & Season */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Player Name (Clickable / Editable) */}
@@ -815,9 +821,10 @@ export default function App() {
               🔥 A noite cai às 21:30 — acenda a fogueira!
             </p>
             <p className="text-stone-700 text-xs mt-1">
-              Madeira recolhida: {gameState.resources.wood}/{CAMPFIRE_WOOD_COST}. Toque
-              numa pilha de madeira ou num arbusto para mandar um aldeão recolher,
-              e acenda o fogo antes que escureça.
+              Madeira recolhida: {gameState.resources.wood}/{CAMPFIRE_WOOD_COST}. Enki
+              e Inanna já recolhem as pilhas sozinhos; toque numa pilha para
+              priorizar a coleta ou num arbusto para limpar a área. Acenda o
+              fogo antes que escureça.
             </p>
             <button
               onClick={handleLightCampfire}

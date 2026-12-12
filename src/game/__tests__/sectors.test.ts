@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { INITIAL_STATE } from '../../data/initialData';
 import { checkSectorDiscovery, CLAY_DISCOVERY_ERA, QUARRY_DISCOVERY_LEVEL } from '../SectorSystem';
 import { DEFAULT_FACILITY_CONFIGS, WOOD_PILE_POSITIONS } from '../../three/ThreeVillageScene';
+import { getTerrainHeight } from '../../three/environmentMeshes';
 
 describe('descoberta de setores', () => {
   test('a pedreira aparece no nível 2 e desbloqueia o pedreiro', () => {
@@ -73,8 +74,16 @@ describe('descoberta de setores', () => {
 });
 
 describe('pilhas de madeira caída', () => {
-  test('existem 6 pilhas, o bastante para a fogueira (5 madeiras)', () => {
+  test('existem 6 pilhas, o bastante para a fogueira (6 madeiras)', () => {
     expect(WOOD_PILE_POSITIONS).toHaveLength(6);
+  });
+
+  test('todas as pilhas ficam em terreno baixo e alcançável', () => {
+    // As posições antigas em relevo alto (0,55–0,61) ficavam acima do
+    // limiar de chegada e expiravam como inalcançáveis.
+    for (const pile of WOOD_PILE_POSITIONS) {
+      expect(Math.abs(getTerrainHeight(pile.x, pile.z))).toBeLessThanOrEqual(0.25);
+    }
   });
 
   test('nenhuma pilha fica sobre uma instalação', () => {

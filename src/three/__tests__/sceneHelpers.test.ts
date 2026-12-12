@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   getNightEyeCount,
   getCollectYield,
+  selectAutonomousWoodPile,
   NIGHT_EYE_MAX,
   isFixedSector,
 } from '../ThreeVillageScene';
@@ -59,5 +60,42 @@ describe('rendimento da coleta', () => {
   test('a autônoma rende sempre +1, menos que a designada', () => {
     expect(getCollectYield('woodPile', true)).toBe(1);
     expect(getCollectYield('shrub', true)).toBe(1);
+  });
+});
+
+describe('alvo da coleta autônoma', () => {
+  const collectables = [
+    { id: 'shrub-1', kind: 'shrub' as const, x: 0.5, z: 0 },
+    { id: 'wood-1', kind: 'woodPile' as const, x: 5, z: 0 },
+    { id: 'wood-2', kind: 'woodPile' as const, x: -3, z: 0 },
+  ];
+
+  test('arbusto nunca é alvo autônomo, mesmo sendo o mais perto', () => {
+    expect(selectAutonomousWoodPile(collectables, { x: 0, z: 0 })?.id).toBe(
+      'wood-2'
+    );
+  });
+
+  test('pilha já designada ou na fila fica fora da seleção', () => {
+    expect(
+      selectAutonomousWoodPile(collectables, { x: 0, z: 0 }, new Set(['wood-2']))
+        ?.id
+    ).toBe('wood-1');
+  });
+
+  test('sem pilha livre, não há alvo autônomo', () => {
+    expect(
+      selectAutonomousWoodPile(
+        collectables,
+        { x: 0, z: 0 },
+        new Set(['wood-1', 'wood-2'])
+      )
+    ).toBe(null);
+    expect(
+      selectAutonomousWoodPile(
+        [{ id: 'shrub-1', kind: 'shrub' as const, x: 0, z: 0 }],
+        { x: 0, z: 0 }
+      )
+    ).toBe(null);
   });
 });

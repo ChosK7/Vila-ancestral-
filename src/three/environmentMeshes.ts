@@ -501,7 +501,7 @@ const woodPileMatLight = toon(0x9c6b3f);
 
 /**
  * Pilha de galhos e troncos caídos (Fase 4 — abertura): madeira solta no
- * chão que o jogador pode mandar um aldeão recolher. Cada pilha dá 2 madeiras.
+ * chão que os aldeões recolhem sozinhos (+1); clicar prioriza (+2).
  */
 export function createWoodPileMesh(): THREE.Group {
   const group = new THREE.Group();

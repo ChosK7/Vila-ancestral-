@@ -529,9 +529,11 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                         🔥 Acenda a Primeira Fogueira
                       </h4>
                       <p className="text-[11px] text-stone-600 mt-0.5">
-                        Recolha {CAMPFIRE_WOOD_COST} madeiras — toque numa pilha
-                        de madeira ou num arbusto — e acenda o fogo antes das
-                        21:30. Sem ele, as trevas da primeira noite os tragam.
+                        Recolha {CAMPFIRE_WOOD_COST} madeiras — os aldeões já
+                        recolhem as pilhas sozinhos; toque numa pilha para
+                        priorizar ou num arbusto para limpar a área — e
+                        acenda o fogo antes das 21:30. Sem ele, as trevas da
+                        primeira noite os tragam.
                       </p>
                     </div>
                     <span className="text-[10px] font-mono font-bold text-stone-500">

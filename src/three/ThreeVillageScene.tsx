@@ -45,6 +45,7 @@ import {
   WorkGesturePose,
 } from './workGestures';
 import { WORK_GATHER_YIELD } from '../game/ResourceSystem';
+import { needsCampfireWood } from '../game/OpeningSystem';
 import { hasSeenHints, markHintsSeen } from '../utils/hints';
 
 interface ThreeVillageSceneProps {
@@ -167,16 +168,20 @@ export interface Collectable {
 }
 
 /**
- * Posições fixas das pilhas de madeira caída. Todas ficam longe das
- * instalações (mais de 3,5 de qualquer centro) e dentro da vista inicial.
+ * Posições fixas das pilhas de madeira caída, ao redor da clareira.
+ * As duas antigas posições em relevo alto — (-1,5; 8,5), com 0,61 de
+ * altura, e (-9; -9), com 0,55 — foram deslocadas para terreno baixo
+ * e alcançável. O alvo da coleta também usa a altura do terreno (ver
+ * startCollectTask), para nenhuma pilha/arbusto ficar inalcançável
+ * por diferença de altura.
  */
 export const WOOD_PILE_POSITIONS: { x: number; z: number }[] = [
   { x: 9.5, z: 0.5 },
   { x: -9.5, z: 1.0 },
   { x: 0.5, z: -8.5 },
-  { x: -1.5, z: 8.5 },
+  { x: -3.0, z: 5.25 },
   { x: 9.0, z: -8.0 },
-  { x: -9.0, z: -9.0 },
+  { x: -4.5, z: -11.0 },
 ];
 
 export const WOOD_PILE_AMOUNT = 2;
@@ -219,8 +224,9 @@ export const NIGHT_EYE_POSITIONS: { x: number; z: number }[] = [
 
 /**
  * Coleta (Fase 4): a designada pelo jogador rende o total (pilha +2,
- * arbusto +1); a autônoma — o aldeão ocioso que vai sozinho — rende
- * sempre +1 e demora o dobro. Designar vale a pena.
+ * arbusto +1); a autônoma rende sempre +1 e demora o dobro. Clicar
+ * numa pilha prioriza aquela coleta; clicar num arbusto é limpar a
+ * área. Arbusto nunca é alvo autônomo.
  */
 export const getCollectYield = (
   kind: 'woodPile' | 'shrub',
@@ -229,6 +235,36 @@ export const getCollectYield = (
   if (autonomous) return 1;
   return kind === 'woodPile' ? WOOD_PILE_AMOUNT : SHRUB_CLEAR_AMOUNT;
 };
+
+/**
+ * Alvo da coleta autônoma: somente a pilha de madeira livre mais
+ * próxima. Arbustos ficam fora — removê-los é decisão do jogador,
+ * clicando para limpar a área. Pilhas já designadas a outro aldeão
+ * ou na fila também ficam fora, para os dois não irem à mesma pilha.
+ */
+export function selectAutonomousWoodPile<
+  T extends { id: string; kind: 'woodPile' | 'shrub'; x: number; z: number },
+>(
+  collectables: readonly T[],
+  position: { x: number; z: number },
+  unavailableIds: ReadonlySet<string> = new Set()
+): T | null {
+  let nearest: T | null = null;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  for (const collectable of collectables) {
+    if (collectable.kind !== 'woodPile') continue;
+    if (unavailableIds.has(collectable.id)) continue;
+    const distance = Math.hypot(
+      collectable.x - position.x,
+      collectable.z - position.z
+    );
+    if (distance < nearestDistance) {
+      nearest = collectable;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
 
 /** Balão de susto ❗ (bolha branca com a exclamação) para acordar assustado. */
 let wakeBubbleTexture: THREE.Texture | null = null;
@@ -954,8 +990,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     facilityGroupsRef.current.set('clay', clayGroup);
 
     // 5b. Pilhas de madeira caída (Fase 4 — abertura): madeira solta no
-    // chão para a primeira fogueira. Cada pilha dá 2 madeiras quando um
-    // aldeão designado a recolhe.
+    // chão para a primeira fogueira. Os aldeões as recolhem sozinhos
+    // (+1); clicar numa pilha prioriza e rende +2.
     WOOD_PILE_POSITIONS.forEach((p, i) => {
       const pile = createWoodPileMesh();
       pile.position.set(p.x, getTerrainHeight(p.x, p.z), p.z);
@@ -973,9 +1009,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       });
     });
 
-    // 5c. Arbustos coletáveis: os arbustos do mato (nomeados em
-    // createUndergrowthVegetationGroup) podem ser limpos por um aldeão
-    // designado — cada um dá 1 madeira.
+    // 5c. Arbustos do mato (nomeados em
+    // createUndergrowthVegetationGroup): só são removidos quando o
+    // jogador clica para limpar a área — cada um dá 1 madeira de
+    // subproduto. Nunca são alvo autônomo.
     undergrowthGroupRef.current?.traverse((child) => {
       if (child instanceof THREE.Group && child.name.startsWith('collectable-shrub-')) {
         const id = child.name.replace('collectable-shrub-', 'shrub-');
@@ -1529,7 +1566,14 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   // Envia o aldeão para a coleta designada (pilha de madeira ou arbusto).
   const startCollectTask = (agent: VillagerAgent) => {
     if (!agent.collectTask) return;
-    agent.target = new THREE.Vector3(agent.collectTask.x, 0, agent.collectTask.z);
+    // O alvo fica na altura do terreno: com y=0, pilha/arbusto em
+    // relevo acima do limiar de chegada (0,25) nunca era alcançado e
+    // a tarefa expirava em "Não foi possível alcançar o local".
+    agent.target = new THREE.Vector3(
+      agent.collectTask.x,
+      getTerrainHeight(agent.collectTask.x, agent.collectTask.z),
+      agent.collectTask.z
+    );
     agent.state = 'walking_to_collect';
     agent.rig.mealBowl.visible = false;
     // Mãos livres: pegar galho/arbusto é gesto de mão, sem ferramenta.
@@ -1538,22 +1582,26 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   };
 
   /**
-   * Inteligência (Fase 4): o aldeão ocioso vai recolher sozinho a pilha
-   * ou o arbusto mais próximo. Rende menos (+1) e demora mais (4 s) —
-   * a coleta designada pelo jogador continua sendo a eficiente. Só
-   * começa depois que a fogueira está acesa: no dia 1, acender o fogo
-   * é a tarefa do jogador, não dos aldeões.
+   * Autonomia (decisão de Carlos, 2026-12-12): recolher madeira é
+   * tarefa dos aldeões, desde o começo e antes da fogueira acesa. O
+   * alvo autônomo é só a pilha de madeira livre mais próxima — nunca
+   * arbusto, cuja remoção é o clique de limpar a área. Rende +1 e
+   * demora 4 s; clicar numa pilha prioriza e rende +2 em 2 s.
    */
   const tryStartAutonomousCollect = (agent: VillagerAgent): boolean => {
-    if (!gameStateRef.current.campfireLit) return false;
-    const collectables = Array.from(collectablesRef.current.values());
-    if (collectables.length === 0) return false;
-    collectables.sort(
-      (a, b) =>
-        Math.hypot(a.x - agent.pos.x, a.z - agent.pos.z) -
-        Math.hypot(b.x - agent.pos.x, b.z - agent.pos.z)
+    if (agent.collectTask) return false;
+    const unavailableIds = new Set<string>();
+    agentsRef.current.forEach((other) => {
+      if (other !== agent && other.collectTask) {
+        unavailableIds.add(other.collectTask.id);
+      }
+    });
+    collectQueueRef.current.forEach((queued) => unavailableIds.add(queued.id));
+    const nearest = selectAutonomousWoodPile(
+      Array.from(collectablesRef.current.values()),
+      agent.pos,
+      unavailableIds
     );
-    const nearest = collectables[0];
     if (!nearest) return false;
     agent.collectTask = nearest;
     agent.collectAutonomous = true;
@@ -1569,6 +1617,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
    * vezes; se não há nada para fazer, é sempre.
    */
   const tryStartChat = (agent: VillagerAgent, time: number): boolean => {
+    // Antes da fogueira, com madeira faltando, ninguém para para
+    // conversar: recolher pilhas é a prioridade de sobrevivência.
+    if (needsCampfireWood(gameStateRef.current)) return false;
     if (time - lastChatRef.current < 45) return false;
     const other =
       Array.from(agentsRef.current.values()).find((a) => a !== agent) ?? null;
@@ -1576,7 +1627,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // O outro precisa estar ocioso (ou já conversando); se estiver indo
     // conversar com este, não começa outra conversa ao mesmo tempo.
     if (other.state !== 'idle' && other.state !== 'chatting') return false;
-    const hasCollectables = collectablesRef.current.size > 0;
+    const hasCollectables = Array.from(collectablesRef.current.values()).some(
+      (collectable) => collectable.kind === 'woodPile'
+    );
     if (hasCollectables && Math.random() >= 0.25) return false;
     lastChatRef.current = time;
     agent.chatTargetId = other.villager.id;
@@ -1601,7 +1654,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     job: JobType,
     forceWork: boolean = false
   ) => {
-    const routine = getCelestialTimeInfo(gameState.gameHour ?? 6.0).routine;
+    const routine = getCelestialTimeInfo(gameStateRef.current.gameHour ?? 15.0).routine;
     const isWorking = agent.villager.isWorking ?? false;
 
     // Abertura (Fase 4): enquanto a intro está aberta, os dois estão
@@ -1625,61 +1678,81 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // antebraços e galho na mão não ficam pendurados no próximo estado).
     resetWorkPose(agent.rig);
 
-    // 1. REFEIÇÕES / DESCANSO: Somente se não for atribuição manual direta ou início de turno
-    if (!forceWork) {
-      if (routine === 'breakfast' || routine === 'lunch' || routine === 'dinner') {
-        // A coleta designada pelo jogador interrompe a refeição: no
-        // início do jogo os aldeões devem estar disponíveis, não presos
-        // ao café da manhã. Ao concluir, voltam a comer se ainda for
-        // horário. O sono (abaixo) não é interrompido.
-        if (agent.collectTask) {
-          startCollectTask(agent);
-          return;
-        }
-        const agentKeys = Array.from(agentsRef.current.keys());
-        const idx = agentKeys.indexOf(agent.villager.id);
-        const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2;
-        // Ao redor da fogueira, não em cima dela: o anel antigo (1,45)
-        // deixava o aldeão com os pés no fogo.
-        const radius = 2.1 + Math.sin(angle * 4) * 0.25;
-        agent.target = RESOURCE_NODES.campfire.clone().add(
-          new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
-        );
-        agent.state = 'eating_meal';
-        agent.rig.wheatCarry.visible = false;
-        agent.rig.toolSlot.visible = false;
-        agent.rig.mealBowl.visible = true;
-        return;
-      }
-
-      if (routine === 'sleep') {
-        const agentKeys = Array.from(agentsRef.current.keys());
-        const idx = agentKeys.indexOf(agent.villager.id);
-        const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2 + Math.PI;
-        // Ao redor da fogueira, não em cima dela (anel antigo: 1,8).
-        const radius = 2.4 + Math.cos(angle * 3) * 0.3;
-        agent.target = RESOURCE_NODES.campfire.clone().add(
-          new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
-        );
-        agent.state = 'sleeping';
-        agent.rig.wheatCarry.visible = false;
-        agent.rig.toolSlot.visible = false;
-        agent.rig.mealBowl.visible = false;
-        return;
-      }
+    // 1. SONO: não é interrompido nem pela urgência da fogueira nem
+    // pela coleta designada. A tarefa fica guardada em
+    // agent.collectTask e retoma na próxima designação.
+    if (!forceWork && routine === 'sleep') {
+      const agentKeys = Array.from(agentsRef.current.keys());
+      const idx = agentKeys.indexOf(agent.villager.id);
+      const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2 + Math.PI;
+      // Ao redor da fogueira, não em cima dela (anel antigo: 1,8).
+      const radius = 2.4 + Math.cos(angle * 3) * 0.3;
+      agent.target = RESOURCE_NODES.campfire.clone().add(
+        new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
+      );
+      agent.state = 'sleeping';
+      agent.rig.wheatCarry.visible = false;
+      agent.rig.toolSlot.visible = false;
+      agent.rig.mealBowl.visible = false;
+      return;
     }
 
-    // 1b. TAREFA DE COLETA DESIGNADA (Fase 4): pilha de madeira ou arbusto
-    // tocado pelo jogador. Tem prioridade sobre o ofício e sobre a
-    // refeição (a seção 1 já a deixa passar), mas não sobre o sono — a
-    // tarefa fica guardada em agent.collectTask e retoma na próxima
-    // designação.
+    // 2. TAREFA DE COLETA ATUAL: pilha priorizada pelo clique, arbusto
+    // de limpeza de área ou pilha autônoma já assumida. Interrompe
+    // refeição e ofício; só o sono (acima) a pausa.
     if (agent.collectTask) {
       startCollectTask(agent);
       return;
     }
 
-    // 2. VERIFICAÇÃO DE EXPEDIENTE INDIVIDUAL:
+    // 3. FILA DESIGNADA: o clique do jogador vem antes de assumir uma
+    // nova pilha autônoma. Quem fica livre primeiro pega o próximo
+    // objeto da fila (pilha priorizada ou arbusto para limpar).
+    while (collectQueueRef.current.length > 0) {
+      const next = collectQueueRef.current.shift();
+      if (!next || !collectablesRef.current.has(next.id)) continue;
+      agent.collectTask = next;
+      agent.collectAutonomous = false;
+      agent.collectTimeout = 0;
+      startCollectTask(agent);
+      return;
+    }
+
+    // 4. URGÊNCIA DA FOGUEIRA: apagada e faltando madeira, recolher
+    // pilhas sozinho é prioridade de sobrevivência — acima de
+    // refeição, conversa ociosa e do ofício normal. É assim que os
+    // dois fecham as 6 madeiras do dia 1 sem clique do jogador.
+    if (
+      needsCampfireWood(gameStateRef.current) &&
+      tryStartAutonomousCollect(agent)
+    ) {
+      return;
+    }
+
+    // 5. REFEIÇÕES: café, almoço e jantar ao redor da fogueira. A
+    // coleta (designada ou urgente) já passou acima e interrompe a
+    // refeição; ao concluir, o aldeão volta a comer se ainda for hora.
+    if (
+      !forceWork &&
+      (routine === 'breakfast' || routine === 'lunch' || routine === 'dinner')
+    ) {
+      const agentKeys = Array.from(agentsRef.current.keys());
+      const idx = agentKeys.indexOf(agent.villager.id);
+      const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2;
+      // Ao redor da fogueira, não em cima dela: o anel antigo (1,45)
+      // deixava o aldeão com os pés no fogo.
+      const radius = 2.1 + Math.sin(angle * 4) * 0.25;
+      agent.target = RESOURCE_NODES.campfire.clone().add(
+        new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
+      );
+      agent.state = 'eating_meal';
+      agent.rig.wheatCarry.visible = false;
+      agent.rig.toolSlot.visible = false;
+      agent.rig.mealBowl.visible = true;
+      return;
+    }
+
+    // 6. VERIFICAÇÃO DE EXPEDIENTE INDIVIDUAL:
     // Se o aldeão for 'idle' OU estiver fora do seu horário de trabalho (isWorking === false):
     // Fora do expediente, NÃO deve continuar executando animação de trabalho.
     // Retorna para a área comum da vila e relaxa em comportamento idle/social existente.
@@ -1702,7 +1775,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       return;
     }
 
-    // 3. HORÁRIO DE TRABALHO ATIVO (isWorking === true & job !== 'idle'):
+    // 7. HORÁRIO DE TRABALHO ATIVO (isWorking === true & job !== 'idle'):
     // Move o aldeão diretamente para a área específica da tela baseada no cargo atribuído
     agent.rig.mealBowl.visible = false;
     agent.rig.toolSlot.visible = true;
@@ -2159,13 +2232,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                 );
               }
             }
+            // Ao ficar livre, a designação já resolve a próxima tarefa
+            // na ordem certa: fila designada, urgência da fogueira
+            // (próxima pilha autônoma), refeição ou ofício.
             assignAgentJobBehavior(agent, agent.villager.job, false);
-            // Fila de coleta: o próximo objeto vai para o primeiro
-            // aldeão livre (a designação respeita a refeição e o sono).
-            const next = collectQueueRef.current.shift();
-            if (next && collectablesRef.current.has(next.id)) {
-              assignCollectTask(next);
-            }
           }
         } else if (agent.state === 'eating_meal') {
           // =========================================================================
@@ -2585,6 +2655,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   };
 
   const assignCollectTask = (collectable: Collectable) => {
+    // Clicar numa pilha que um aldeão já ia recolher sozinho prioriza
+    // aquela coleta: vira designada (+2 em 2 s, em vez de +1 em 4 s).
+    const autonomousAgent = Array.from(agentsRef.current.values()).find(
+      (a) => a.collectTask?.id === collectable.id && a.collectAutonomous
+    );
+    if (autonomousAgent && collectable.kind === 'woodPile') {
+      autonomousAgent.collectAutonomous = false;
+      setMoveToast(
+        `${autonomousAgent.villager.name} vai priorizar essa pilha de madeira.`
+      );
+      return;
+    }
     // Tocar no mesmo objeto duas vezes não duplica a tarefa.
     const alreadyAssigned = Array.from(agentsRef.current.values()).some(
       (a) => a.collectTask?.id === collectable.id

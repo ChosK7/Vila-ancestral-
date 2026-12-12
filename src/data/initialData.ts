@@ -786,11 +786,11 @@ export const INITIAL_STATE: GameState = {
   playerName: 'Líder da Vila',
   playerNameLocked: false,
   autoAssignIdle: true,
-  // Ritmo aprovado: o dia de jogo dura 3 minutos reais, então o dia 1
-  // começa às 06:00. Das 06:00 às 21:30 são 15,5 horas de jogo, cerca
-  // de 116 segundos reais para recolher as 6 madeiras da fogueira
-  // (incluindo os 4 s do acordar). Começar às 15:30 daria só ~45 s.
-  gameHour: 6.0,
+  // Decisão de Carlos (2026-12-12): o dia 1 começa às 15:00, com a
+  // tarde já avançando. Até as 21:30 são 6,5 horas de jogo, cerca de
+  // 49 segundos reais — tempo de os dois recolherem sozinhos as 6
+  // madeiras das pilhas, incluindo os 4 s do acordar.
+  gameHour: 15.0,
   isTimePaused: false,
   villageLevel: 1,
   villageXP: 0,
@@ -836,7 +836,7 @@ export const INITIAL_STATE: GameState = {
       turn: 1,
       year: 1,
       season: 'Primavera',
-      text: '🌱 Enki e Inanna acordaram num lugar desconhecido, sem saber como foram parar ali. Antes que a noite caia, precisam de fogo.',
+      text: '🌱 Enki e Inanna acordaram num lugar desconhecido, com a tarde já avançando e o sol descendo. Antes que a noite caia, precisam de fogo.',
     },
   ],
   completedObjectives: [],

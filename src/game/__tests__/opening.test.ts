@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { FIRST_NIGHT_EVENT, INITIAL_STATE } from '../../data/initialData';
-import { CAMPFIRE_WOOD_COST, canLightCampfire, resolveFirstNight } from '../OpeningSystem';
+import {
+  CAMPFIRE_WOOD_COST,
+  canLightCampfire,
+  needsCampfireWood,
+  resolveFirstNight,
+} from '../OpeningSystem';
+import { INTRO_STORY } from '../../data/story';
 import { processGameTimeTick } from '../GameClock';
 import { isFarmEstablished } from '../../three/ThreeVillageScene';
 import { GameState } from '../../types/game';
@@ -100,30 +106,54 @@ describe('tick do relógio na noite 1', () => {
   });
 });
 
-describe('início da manhã e introdução', () => {
-  test('o jogo começa às 06:00, com o dia pela frente', () => {
-    // Dia de 3 min: das 06:00 às 21:30 são ~116 s reais para juntar
-    // as 6 madeiras da fogueira. Às 15:30 seriam só ~45 s.
-    expect(INITIAL_STATE.gameHour).toBe(6.0);
+describe('início da tarde e introdução', () => {
+  test('o jogo começa às 15:00, com a tarde já avançando', () => {
+    // Decisão de Carlos: início das 15h em diante. Até as 21:30 são
+    // ~49 s reais para os dois recolherem sozinhos as 6 madeiras.
+    expect(INITIAL_STATE.gameHour).toBe(15.0);
     expect(INITIAL_STATE.resources.wood).toBe(0);
     expect(INITIAL_STATE.nightAccelerated).toBe(false);
   });
 
+  test('a intro fala da tarde, do sol descendo e da coleta autônoma', () => {
+    const text = INTRO_STORY.paragraphs.join(' ');
+    expect(text).toContain('tarde já vai avançando');
+    expect(text).toContain('sol está descendo');
+    expect(text).toContain('recolher sozinhos');
+    expect(text).toContain('limpar uma área');
+    expect(text).not.toContain('dia está começando');
+  });
+
   test('o relógio fica parado enquanto a introdução está aberta', () => {
     const noopDayAdvance = (prev: GameState): GameState => prev;
-    const state = dayOneState({ gameHour: 6.0, introSeen: false });
+    const state = dayOneState({ gameHour: 15.0, introSeen: false });
     const next = processGameTimeTick(state, noopDayAdvance);
     expect(next).toBe(state);
-    expect(next.gameHour).toBe(6.0);
+    expect(next.gameHour).toBe(15.0);
   });
 
   test('depois de fechar a introdução, o relógio anda', () => {
     const noopDayAdvance = (prev: GameState): GameState => prev;
     const next = processGameTimeTick(
-      dayOneState({ gameHour: 6.0, introSeen: true }),
+      dayOneState({ gameHour: 15.0, introSeen: true }),
       noopDayAdvance
     );
-    expect(next.gameHour).toBeGreaterThan(6.0);
+    expect(next.gameHour).toBeGreaterThan(15.0);
+  });
+
+  test('urgência da fogueira: apagada e faltando madeira', () => {
+    expect(
+      needsCampfireWood({ campfireLit: false, resources: { wood: 0 } })
+    ).toBe(true);
+    expect(
+      needsCampfireWood({ campfireLit: false, resources: { wood: 5 } })
+    ).toBe(true);
+    expect(
+      needsCampfireWood({ campfireLit: false, resources: { wood: 6 } })
+    ).toBe(false);
+    expect(
+      needsCampfireWood({ campfireLit: true, resources: { wood: 0 } })
+    ).toBe(false);
   });
 });
 

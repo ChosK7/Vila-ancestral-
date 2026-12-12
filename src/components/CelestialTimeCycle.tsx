@@ -21,14 +21,14 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
         className={`px-1 py-1 rounded-lg border-2 border-[#33261D] flex items-center gap-1 transition-all shadow-sm select-none ${
           timeInfo.isDay
             ? 'bg-gradient-to-r from-[#FFFBF0] to-[#FEF3C7] text-[#2C241E]'
-            : 'bg-gradient-to-r from-[#26211B] to-[#3A332A] text-[#F5E6C8] border-[#3A332A]'
+            : 'bg-gradient-to-r from-[#4A3828] to-[#5C4630] text-[#FFF3D6] border-[#C9A227]'
         }`}
         title={`Ciclo de Tempo: ${timeInfo.celestialName} (${timeInfo.timeFormatted}) · ${timeInfo.routineTitle} - ${timeInfo.routineDescription}`}
       >
         <span className="text-base leading-none">{timeInfo.icon}</span>
         <span
           className={`font-mono font-black text-xs tracking-tight ${
-            timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#F5E6C8]'
+            timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#FFF3D6]'
           }`}
         >
           {timeInfo.timeFormatted}
@@ -44,7 +44,7 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
         className={`px-3 py-1.5 rounded-xl border-2 border-[#33261D] flex items-center gap-2.5 transition-all shadow-sm select-none ${
           timeInfo.isDay
             ? 'bg-gradient-to-r from-[#FFFBF0] to-[#FEF3C7] text-[#2C241E]'
-            : 'bg-gradient-to-r from-[#26211B] to-[#3A332A] text-[#F5E6C8] border-[#3A332A]'
+            : 'bg-gradient-to-r from-[#4A3828] to-[#5C4630] text-[#FFF3D6] border-[#C9A227]'
         }`}
         title={`Ciclo de Tempo: ${timeInfo.celestialName} (${timeInfo.timeFormatted}) · ${timeInfo.routineTitle} - ${timeInfo.routineDescription}`}
       >
@@ -73,14 +73,14 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
           <div className="flex items-center gap-1.5 leading-none">
             <span
               className={`font-mono font-black text-xs sm:text-sm tracking-tight ${
-                timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#F5E6C8]'
+                timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#FFF3D6]'
               }`}
             >
               {timeInfo.timeFormatted}
             </span>
             <span
               className={`text-[9px] font-bold uppercase tracking-wider hidden sm:inline ${
-                timeInfo.isDay ? 'text-amber-800/80' : 'text-blue-300/80'
+                timeInfo.isDay ? 'text-amber-800/80' : 'text-[#F0D9A8]'
               }`}
             >
               · {timeInfo.celestialName}
@@ -97,10 +97,10 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
                   : timeInfo.routine === 'lunch'
                   ? 'text-orange-700 font-extrabold'
                   : timeInfo.routine === 'dinner'
-                  ? 'text-[#7A9BA8] font-extrabold'
+                  ? 'text-[#B9D2DE] font-extrabold'
                   : timeInfo.isDay
                   ? 'text-stone-600'
-                  : 'text-slate-300'
+                  : 'text-[#F5E6C8]'
               }`}
             >
               {timeInfo.routineTitle}
@@ -110,19 +110,19 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
 
         {/* Circular / Line Celestial Progress Arc */}
         <div className="hidden lg:flex flex-col items-center justify-center pl-1 border-l border-stone-300/40">
-          <div className="w-12 h-1.5 bg-black/10 rounded-full overflow-hidden">
+          <div className={`w-12 h-1.5 rounded-full overflow-hidden ${timeInfo.isDay ? 'bg-black/10' : 'bg-white/25'}`}>
             <div
               className={`h-full transition-all duration-300 ${
                 timeInfo.isDay
                   ? 'bg-gradient-to-r from-[#D4A843] to-[#B0714F]'
-                  : 'bg-gradient-to-r from-[#7A9BA8] to-[#3D2F1F]'
+                  : 'bg-gradient-to-r from-[#E5B84B] to-[#FFF3D6]'
               }`}
               style={{ width: `${Math.min(100, Math.max(0, timeInfo.sunPositionProgress * 100))}%` }}
             ></div>
           </div>
           <span
             className={`text-[8px] font-mono font-semibold pt-0.5 ${
-              timeInfo.isDay ? 'text-stone-500' : 'text-slate-400'
+              timeInfo.isDay ? 'text-stone-500' : 'text-[#E8D3A8]'
             }`}
           >
             Dia {turn}
