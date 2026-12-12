@@ -1,34 +1,38 @@
 import * as THREE from 'three';
+import { EARTH, toon } from './style';
 
-// Shared materials for lush natural environment
-const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x4a2e16, roughness: 0.9 });
-const birchWoodMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d5, roughness: 0.8 });
-const birchMarkingMat = new THREE.MeshStandardMaterial({ color: 0x332822, roughness: 0.95 });
-const pineFoliageMat1 = new THREE.MeshStandardMaterial({ color: 0x1b4324, roughness: 0.85 }); // deep pine green
-const pineFoliageMat2 = new THREE.MeshStandardMaterial({ color: 0x24542d, roughness: 0.85 }); // forest conifer
-const acaciaFoliageMat = new THREE.MeshStandardMaterial({ color: 0x6e8b3d, roughness: 0.9 }); // savanna olive-gold
-const oakFoliageMat1 = new THREE.MeshStandardMaterial({ color: 0x3d6e22, roughness: 0.88 }); // rich oak green
-const oakFoliageMat2 = new THREE.MeshStandardMaterial({ color: 0x4f822f, roughness: 0.88 }); // vibrant spring oak
-const autumnFoliageMat = new THREE.MeshStandardMaterial({ color: 0xab6726, roughness: 0.9 }); // golden steppe amber
-const poplarFoliageMat = new THREE.MeshStandardMaterial({ color: 0x447738, roughness: 0.85 }); // upright olive green
-const cypressFoliageMat = new THREE.MeshStandardMaterial({ color: 0x1e3d22, roughness: 0.88 }); // deep cypress
-const birchFoliageMat = new THREE.MeshStandardMaterial({ color: 0x76a337, roughness: 0.9 }); // bright birch green
-const willowFoliageMat = new THREE.MeshStandardMaterial({ color: 0x5a8738, roughness: 0.92 }); // weeping willow
+// Shared materials — ilustração plana: toon em verde sálvia e ocre
+// apagados (os verdes vivos saturados viraram sálvia, como nas
+// referências). Sem contorno aqui: são centenas de meshes no bosque
+// e na vegetação rasteira; o contorno ficaria pesado demais.
+const darkWoodMat = toon(EARTH.woodDark);
+const birchWoodMat = toon(0xe8e2d5);
+const birchMarkingMat = toon(0x332822);
+const pineFoliageMat1 = toon(0x5a6b4a); // pinheiro sálvia escuro
+const pineFoliageMat2 = toon(0x6b7d57); // conífera sálvia
+const acaciaFoliageMat = toon(EARTH.sageLight); // acácia sálvia clara
+const oakFoliageMat1 = toon(EARTH.sage); // carvalho sálvia
+const oakFoliageMat2 = toon(EARTH.sageLight); // carvalho sálvia claro
+const autumnFoliageMat = toon(EARTH.ochre); // carvalho de outono ocre
+const poplarFoliageMat = toon(EARTH.sage); // choupo sálvia
+const cypressFoliageMat = toon(EARTH.sageDark); // cipreste sálvia escuro
+const birchFoliageMat = toon(EARTH.sageLight); // bétula sálvia clara
+const willowFoliageMat = toon(0x7d8f6d); // salgueiro sálvia
 
-const shrubMat1 = new THREE.MeshStandardMaterial({ color: 0x4a7c29, roughness: 0.9 });
-const shrubMat2 = new THREE.MeshStandardMaterial({ color: 0x6b8e23, roughness: 0.92 });
-const grassMatWarm = new THREE.MeshStandardMaterial({ color: 0x8a9a46, roughness: 0.95 });
-const grassMatLush = new THREE.MeshStandardMaterial({ color: 0x4d7524, roughness: 0.95 });
-const fernMat = new THREE.MeshStandardMaterial({ color: 0x356322, roughness: 0.88 });
+const shrubMat1 = toon(EARTH.sage);
+const shrubMat2 = toon(EARTH.sageLight);
+const grassMatWarm = toon(0xb5a06a); // grama seca dourada
+const grassMatLush = toon(EARTH.sage);
+const fernMat = toon(0x6b7d57);
 
-// Wild flower petals
+// Wild flower petals — cores apagadas, como nas referências
 const flowerChamomileMat = new THREE.MeshBasicMaterial({ color: 0xfef08a }); // yellow chamomile
-const flowerPoppyMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 }); // wild steppe poppy
-const flowerLavenderMat = new THREE.MeshBasicMaterial({ color: 0xc084fc }); // mountain lavender
+const flowerPoppyMat = new THREE.MeshBasicMaterial({ color: 0xc05a3c }); // papoula terracota
+const flowerLavenderMat = new THREE.MeshBasicMaterial({ color: 0xa88ba0 }); // lavanda empoeirada
 const flowerWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc }); // white daisy
 
-const pebbleMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
-const mossyRockMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.9 });
+const pebbleMat = toon(0x8a7f70);
+const mossyRockMat = toon(EARTH.stoneDark);
 
 /**
  * Função matemática determinística de elevação topográfica do terreno (irregularidades orgânicas no solo).
@@ -492,6 +496,30 @@ export function createPebbleMesh(scale: number = 1.0): THREE.Group {
   return group;
 }
 
+const woodPileMat = toon(0x7a5230);
+const woodPileMatLight = toon(0x9c6b3f);
+
+/**
+ * Pilha de galhos e troncos caídos (Fase 4 — abertura): madeira solta no
+ * chão que o jogador pode mandar um aldeão recolher. Cada pilha dá 2 madeiras.
+ */
+export function createWoodPileMesh(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'wood_pile';
+
+  const logGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.1, 6);
+  const angles = [0.4, -0.5, 1.2, -1.1];
+  angles.forEach((angle, i) => {
+    const log = new THREE.Mesh(logGeo, i % 2 === 0 ? woodPileMat : woodPileMatLight);
+    log.rotation.set(Math.PI / 2, 0, angle);
+    log.position.set((i - 1.5) * 0.12, 0.1 + (i % 2) * 0.09, (i % 2 === 0 ? 0.08 : -0.08));
+    log.castShadow = true;
+    group.add(log);
+  });
+
+  return group;
+}
+
 /**
  * Gera a floresta densa e variada nas bordas e perímetro exterior do mapa (74x74).
  * Combina 8 espécies de árvores: Coníferas, Acácias, Carvalhos Verdes e Dourados,
@@ -702,6 +730,9 @@ export function createUndergrowthVegetationGroup(): THREE.Group {
     const hasFlowers = Math.random() > 0.5;
     const shrub = createShrubMesh(scale, hasFlowers);
 
+    // Arbustos podem ser limpos pelo jogador (Fase 4): o nome marca os
+    // que são clicáveis — cada um dá 1 madeira quando um aldeão o remove.
+    shrub.name = `collectable-shrub-${i}`;
     const y = getTerrainHeight(x, z);
     shrub.position.set(x, y, z);
     shrub.rotation.y = Math.random() * Math.PI * 2;

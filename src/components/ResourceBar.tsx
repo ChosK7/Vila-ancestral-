@@ -78,11 +78,11 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 w-full lg:w-auto">
           {/* Comida / Trigo */}
           <div className={`flex flex-col p-2 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] min-w-[95px] ${
-            resources.food <= 5 ? 'ring-2 ring-red-500 bg-red-50/70' : ''
+            resources.food <= 5 ? 'ring-2 ring-[#B0563A] bg-[#F6E3D8]/70' : ''
           }`}>
             <div className="flex items-center justify-between text-xs text-stone-600 font-semibold">
               <span className="flex items-center gap-1 font-bold">🌾 Trigo</span>
-              <span className={`text-[11px] font-bold ${rates.foodNet >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+              <span className={`text-[11px] font-bold ${rates.foodNet >= 0 ? 'text-[#55684A]' : 'text-[#A84A32]'}`}>
                 {rates.foodNet >= 0 ? `+${rates.foodNet}` : rates.foodNet}
               </span>
             </div>
@@ -93,7 +93,7 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({
               <span className="text-[10px] text-stone-400">/{maxStorage.food}</span>
             </div>
             {resources.food <= 5 && (
-              <span className="text-[9px] font-bold text-red-600 animate-pulse">Risco de fome!</span>
+              <span className="text-[9px] font-bold text-[#A84A32] animate-pulse">Risco de fome!</span>
             )}
           </div>
 
@@ -101,7 +101,7 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({
           <div className="flex flex-col p-2 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] min-w-[95px]">
             <div className="flex items-center justify-between text-xs text-stone-600 font-semibold">
               <span className="flex items-center gap-1 font-bold">🪵 Madeira</span>
-              <span className="text-[11px] font-bold text-emerald-700">+{rates.wood}</span>
+              <span className="text-[11px] font-bold text-[#55684A]">+{rates.wood}</span>
             </div>
             <div className="flex items-baseline justify-between mt-0.5">
               <span className="font-display font-black text-base text-stone-900">
@@ -115,7 +115,7 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({
           <div className="flex flex-col p-2 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] min-w-[95px]">
             <div className="flex items-center justify-between text-xs text-stone-600 font-semibold">
               <span className="flex items-center gap-1 font-bold">🪨 Pedra</span>
-              <span className="text-[11px] font-bold text-emerald-700">+{rates.stone}</span>
+              <span className="text-[11px] font-bold text-[#55684A]">+{rates.stone}</span>
             </div>
             <div className="flex items-baseline justify-between mt-0.5">
               <span className="font-display font-black text-base text-stone-900">
@@ -129,7 +129,7 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({
           <div className="flex flex-col p-2 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] min-w-[95px]">
             <div className="flex items-center justify-between text-xs text-stone-600 font-semibold">
               <span className="flex items-center gap-1 font-bold">🧱 Argila</span>
-              <span className="text-[11px] font-bold text-emerald-700">+{rates.clay}</span>
+              <span className="text-[11px] font-bold text-[#55684A]">+{rates.clay}</span>
             </div>
             <div className="flex items-baseline justify-between mt-0.5">
               <span className="font-display font-black text-base text-stone-900">
@@ -143,13 +143,13 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({
           <div className="flex flex-col p-2 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] min-w-[95px]">
             <div className="flex items-center justify-between text-xs text-stone-600 font-semibold">
               <span className="flex items-center gap-1 font-bold">📜 Saber</span>
-              <span className="text-[11px] font-bold text-purple-700">+{rates.knowledge}</span>
+              <span className="text-[11px] font-bold text-[#5A6B78]">+{rates.knowledge}</span>
             </div>
             <div className="flex items-baseline justify-between mt-0.5">
-              <span className="font-display font-black text-base text-purple-900">
+              <span className="font-display font-black text-base text-[#3D4A52]">
                 {Math.floor(resources.knowledge)}
               </span>
-              <span className="text-[10px] text-purple-400">pts</span>
+              <span className="text-[10px] text-[#9AB0BC]">pts</span>
             </div>
           </div>
 
@@ -200,7 +200,7 @@ export const ResourceBar: React.FC<ResourceBarProps> = ({
           <button
             onClick={onResetGame}
             aria-label="Reiniciar Jogo"
-            className="p-2 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-red-50 hover:text-red-700 transition-colors"
+            className="p-2 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-700 hover:bg-[#F6E3D8] hover:text-[#8F3D28] transition-colors"
             title="Reiniciar Vila"
           >
             <RefreshCw size={16} />

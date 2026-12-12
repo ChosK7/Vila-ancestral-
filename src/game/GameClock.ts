@@ -2,20 +2,89 @@
  * GameClock.ts
  *
  * Módulo central de controle do relógio do jogo.
- * REGRA DEFINITIVA: 1 dia completo do jogo (24 horas) dura exatamente 15 minutos reais (900 segundos).
+ * REGRA DE RITMO: 1 dia completo do jogo (24 horas) dura exatamente
+ * 3 minutos reais (180 segundos); 1 hora de jogo = 7,5 segundos reais.
  */
 
 import React, { useEffect } from 'react';
 import { GameState } from '../types/game';
 import { processMealConsumption } from './ResourceSystem';
 import { updateVillagerWorkStatus } from './ScheduleSystem';
+import { resolveFirstNight } from './OpeningSystem';
+import { FIRST_NIGHT_EVENT } from '../data/initialData';
+import { addJournalEntry } from './StorySystem';
 import { audio } from '../utils/audio';
 
-export const REAL_DAY_DURATION_SECONDS = 900;
+export const REAL_DAY_DURATION_SECONDS = 180;
 export const GAME_HOURS_PER_DAY = 24;
 export const TICK_MS = 200;
-export const GAME_HOURS_PER_SECOND = GAME_HOURS_PER_DAY / REAL_DAY_DURATION_SECONDS; // 24 / 900 = 0.0266666667
-export const STEP_HOURS_PER_TICK = GAME_HOURS_PER_SECOND * (TICK_MS / 1000); // 0.005333333333333333
+export const GAME_HOURS_PER_SECOND = GAME_HOURS_PER_DAY / REAL_DAY_DURATION_SECONDS; // 24 / 180 = 0.1333333333
+export const STEP_HOURS_PER_TICK = GAME_HOURS_PER_SECOND * (TICK_MS / 1000); // 0.02666666666666667
+
+/** A noite acelerável vai das 21:30 ao amanhecer, às 06:00. */
+export const NIGHT_START_HOUR = 21.5;
+export const DAWN_HOUR = 6.0;
+/** Manter a fogueira alta: relógio 3x mais rápido até amanhecer. */
+export const NIGHT_ACCELERATION_MULTIPLIER = 3;
+
+/**
+ * Custo, em madeiras, para acelerar a noite. Começa em 2 no nível 1
+ * e sobe 1 madeira por nível da vila: 2 + (nível - 1).
+ */
+export function getNightAccelerationCost(villageLevel: number): number {
+  const level = Math.max(1, Math.floor(villageLevel) || 1);
+  return 2 + (level - 1);
+}
+
+export function isNightHour(gameHour: number): boolean {
+  const h = ((gameHour % GAME_HOURS_PER_DAY) + GAME_HOURS_PER_DAY) % GAME_HOURS_PER_DAY;
+  return h >= NIGHT_START_HOUR || h < DAWN_HOUR;
+}
+
+/**
+ * Pode manter a fogueira alta agora? Só durante a noite, uma vez por
+ * noite, com madeira suficiente para o custo do nível atual. Não
+ * acelera por cima da cinemática/evento da primeira noite: a resolução
+ * das 21:30 sempre acontece antes, no tick que entra na noite.
+ */
+export function canAccelerateNight(
+  state: Pick<
+    GameState,
+    | 'gameHour'
+    | 'resources'
+    | 'villageLevel'
+    | 'nightAccelerated'
+    | 'introSeen'
+    | 'isGameOver'
+    | 'darknessCinematic'
+    | 'activeEvent'
+    | 'campfireLit'
+  >
+): boolean {
+  return (
+    state.campfireLit &&
+    state.introSeen &&
+    !state.isGameOver &&
+    !state.darknessCinematic &&
+    !state.activeEvent &&
+    !state.nightAccelerated &&
+    isNightHour(state.gameHour ?? DAWN_HOUR) &&
+    state.resources.wood >= getNightAccelerationCost(state.villageLevel)
+  );
+}
+
+/** Desconta o custo do nível e liga o acelerador até o amanhecer. */
+export function activateNightAcceleration(prev: GameState): GameState {
+  if (!canAccelerateNight(prev)) return prev;
+  return {
+    ...prev,
+    resources: {
+      ...prev.resources,
+      wood: prev.resources.wood - getNightAccelerationCost(prev.villageLevel),
+    },
+    nightAccelerated: true,
+  };
+}
 
 export const DAYS_PER_SEASON = 20;
 export const SEASONS_PER_YEAR = 4;
@@ -95,8 +164,18 @@ export function processGameTimeTick(
 ): GameState {
   if (prev.isGameOver || prev.isTimePaused) return prev;
 
+  // Abertura (Fase 4): o relógio fica parado enquanto a introdução está
+  // aberta — o jogador não perde o tempo do dia lendo a história.
+  // O tempo só anda depois que ele fecha a introdução e começa a jogar.
+  if (!prev.introSeen) return prev;
+
   const currentHour = prev.gameHour ?? 6.0;
-  const { nextHour, wrapped, remainingHour } = advanceGameHour(currentHour);
+  // O acelerador só vale dentro da noite. Se um save antigo (ou uma
+  // ativação da noite anterior) trouxer a flag ligada de dia, ela é
+  // limpa sem acelerar nada — não acumula para a noite seguinte.
+  const accelerated = Boolean(prev.nightAccelerated) && isNightHour(currentHour);
+  const step = STEP_HOURS_PER_TICK * (accelerated ? NIGHT_ACCELERATION_MULTIPLIER : 1);
+  const { nextHour, wrapped, remainingHour } = advanceGameHour(currentHour, step);
 
   // Se completou 24h, dispara o avanço automático de turno/dia
   if (wrapped) {
@@ -124,15 +203,58 @@ export function processGameTimeTick(
   // Atualiza estado de trabalho individual de cada aldeão com base na hora e expediente
   updatedVillagers = updateVillagerWorkStatus(updatedVillagers, nextHour);
 
-  return {
+  const baseState: GameState = {
     ...prev,
     gameHour: nextHour,
+    // Amanheceu (ou a flag estava ligada fora da noite): o acelerador
+    // termina aqui e não afeta o dia que começa.
+    nightAccelerated: accelerated && isNightHour(nextHour),
     resources: {
       ...prev.resources,
       food: updatedFood,
     },
     villagers: updatedVillagers,
   };
+
+  // Abertura (Fase 4): a primeira noite resolve-se uma única vez, quando o
+  // relógio entra no descanso do dia 1 (21:30). Saves antigos não têm o
+  // campo campfireLit — neles a fogueira já existia, então conta como acesa.
+  const firstNight = resolveFirstNight({
+    turn: prev.turn,
+    gameHour: nextHour,
+    campfireLit: prev.campfireLit ?? true,
+    firstNightResolved: prev.firstNightResolved,
+  });
+
+  if (firstNight === 'darkness-gameover') {
+    // A derrota não é instantânea: começa a cinemática da escuridão
+    // (o breu cobre a vila e olhos vermelhos brilham) e só depois dela
+    // o jogo marca o game over. O relógio continua andando por trás da
+    // cena, mas a primeira noite já está resolvida e não dispara de novo.
+    return {
+      ...baseState,
+      darknessCinematic: true,
+      firstNightResolved: true,
+      journal: addJournalEntry(
+        baseState,
+        '🌑 Sem o fogo, a escuridão se adensou e se aproximou. Não foram lobos — algo desconhecido se moveu dentro do breu e tragou Enki e Inanna.'
+      ),
+    };
+  }
+
+  if (firstNight === 'eyes-event') {
+    return {
+      ...baseState,
+      activeEvent: FIRST_NIGHT_EVENT,
+      firstNightResolved: true,
+      journal: addJournalEntry(
+        baseState,
+        '👁️ Na primeira noite, olhos brilharam na escuridão além do fogo. A chama os manteve afastados.'
+      ),
+    };
+  }
+
+  return baseState;
 }
 
 /**

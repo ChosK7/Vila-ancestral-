@@ -151,7 +151,9 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     category: 'housing',
     cost: { wood: 20 },
     requiredEra: 1,
-    count: 1,
+    // Abertura (Fase 4): a vila começa sem nada — nem cabana. A primeira
+    // cabana é construída pelo jogador depois da primeira fogueira.
+    count: 0,
     housingCap: 2,
     benefitsDescription: '+2 Vagas para aldeões',
     icon: 'hut',
@@ -490,13 +492,23 @@ export const RANDOM_EVENTS: GameEvent[] = [
     options: [
       {
         text: 'Abençoar a colheita',
-        effectText: '+20 Trigo e +10 Moral na vila',
+        effectText: '+20 Trigo para os celeiros',
         action: (state) => ({
           resources: {
             ...state.resources,
             food: state.resources.food + 20,
           },
-          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 10) })),
+        }),
+      },
+      {
+        text: 'Celebrar com uma festa da colheita',
+        effectText: 'Gasta 5 Trigo; +20 Moral na vila',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            food: Math.max(0, state.resources.food - 5),
+          },
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 20) })),
         }),
       },
     ],
@@ -580,6 +592,16 @@ export const RANDOM_EVENTS: GameEvent[] = [
           },
         }),
       },
+      {
+        text: 'Vender o barro aos mercadores do rio',
+        effectText: 'Em vez da argila, +25 Madeira',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            wood: state.resources.wood + 25,
+          },
+        }),
+      },
     ],
   },
   {
@@ -608,6 +630,16 @@ export const RANDOM_EVENTS: GameEvent[] = [
           }
         },
       },
+      {
+        text: 'Apagar a fogueira e esperar em silêncio',
+        effectText: 'Gasta 5 Trigo em oferendas; sem confronto e sem perdas maiores',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            food: Math.max(0, state.resources.food - 5),
+          },
+        }),
+      },
     ],
   },
   {
@@ -626,19 +658,141 @@ export const RANDOM_EVENTS: GameEvent[] = [
           },
         }),
       },
+      {
+        text: 'Ensinar o céu aos jovens da vila',
+        effectText: '+10 Conhecimento e +10 Moral',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            knowledge: state.resources.knowledge + 10,
+          },
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 10) })),
+        }),
+      },
+    ],
+  },
+  {
+    id: 'river_trader',
+    title: 'Mercador do Rio com Carga de Grãos',
+    description: 'Um mercador atracou sua canoa na margem com sacos de trigo e ofereceu troca: madeira boa por comida, ou argila por saber.',
+    imageTheme: 'trader',
+    options: [
+      {
+        text: 'Trocar madeira por trigo',
+        effectText: 'Gasta até 20 Madeira; +30 Trigo (proporcional ao pago)',
+        action: (state) => {
+          const paid = Math.min(20, state.resources.wood);
+          return {
+            resources: {
+              ...state.resources,
+              wood: state.resources.wood - paid,
+              food: state.resources.food + Math.round(paid * 1.5),
+            },
+          };
+        },
+      },
+      {
+        text: 'Trocar argila por conhecimento',
+        effectText: 'Gasta até 10 Argila; +15 Conhecimento (proporcional ao pago)',
+        action: (state) => {
+          const paid = Math.min(10, state.resources.clay);
+          return {
+            resources: {
+              ...state.resources,
+              clay: state.resources.clay - paid,
+              knowledge: state.resources.knowledge + Math.round(paid * 1.5),
+            },
+          };
+        },
+      },
+    ],
+  },
+  {
+    id: 'drought',
+    title: 'Seca no Vale',
+    description: 'O rio baixou e o sol castiga os campos. Os celeiros têm trigo, mas cada decisão agora pesa: racionar e aguentar, ou abrir os estoques e manter o ânimo da vila.',
+    imageTheme: 'scout',
+    options: [
+      {
+        text: 'Racionar água e comida',
+        effectText: 'Nada é gasto; -10 Moral na vila',
+        action: (state) => ({
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.max(20, v.morale - 10) })),
+        }),
+      },
+      {
+        text: 'Abrir os celeiros para todos',
+        effectText: 'Gasta até 15 Trigo; +1 Moral por trigo partilhado',
+        action: (state) => {
+          const shared = Math.min(15, state.resources.food);
+          return {
+            resources: {
+              ...state.resources,
+              food: state.resources.food - shared,
+            },
+            villagers: state.villagers.map((v) => ({
+              ...v,
+              morale: Math.min(100, v.morale + shared),
+            })),
+          };
+        },
+      },
     ],
   },
 ];
 
+/**
+ * Evento roteirizado da primeira noite (Fase 4 — abertura). Não é sorteio:
+ * dispara uma única vez, na noite do dia 1, se a fogueira estiver acesa.
+ * Sem a fogueira, a noite 1 termina em derrota pelas trevas (ver
+ * OpeningSystem.resolveFirstNight), nunca neste evento.
+ */
+export const FIRST_NIGHT_EVENT: GameEvent = {
+  id: 'first_night_eyes',
+  title: 'Olhos na Escuridão',
+  description:
+    'A primeira noite caiu. Da floresta vêm sons de animais, galhos estalando — e, na escuridão além do círculo de luz, pares de olhos que observam os dois. Não são lobos. Algo desconhecido se move dentro do breu, esperando o fogo fraquejar.',
+  imageTheme: 'darkness',
+  options: [
+    {
+      text: 'Manter o fogo alto a noite toda',
+      effectText: 'O fogo arde forte; os olhos recuam. +10 Moral',
+      action: (state) => ({
+        villagers: state.villagers.map((v) => ({
+          ...v,
+          morale: Math.min(100, v.morale + 10),
+        })),
+      }),
+    },
+    {
+      text: 'Apagar as brasas e vigiar em silêncio',
+      effectText: 'Vocês passam a noite em vigília, de olhos abertos. +10 Conhecimento',
+      action: (state) => ({
+        resources: {
+          ...state.resources,
+          knowledge: state.resources.knowledge + 10,
+        },
+      }),
+    },
+  ],
+};
+
 export const INITIAL_STATE: GameState = {
   playerName: 'Líder da Vila',
+  playerNameLocked: false,
   autoAssignIdle: true,
-  gameHour: 5.6,
+  // Ritmo aprovado: o dia de jogo dura 3 minutos reais, então o dia 1
+  // começa às 06:00. Das 06:00 às 21:30 são 15,5 horas de jogo, cerca
+  // de 116 segundos reais para recolher as 8 madeiras da fogueira
+  // (incluindo os 4 s do acordar). Começar às 15:30 daria só ~45 s.
+  gameHour: 6.0,
   isTimePaused: false,
   villageLevel: 1,
   villageXP: 0,
   xpToNextLevel: 100,
-  unlockedJobs: ['farmer', 'lumberjack', 'quarryman'],
+  // Abertura (Fase 4): o pedreiro só existe depois que a pedreira é
+  // descoberta (nível 2 da vila). No início, só agricultor e lenhador.
+  unlockedJobs: ['farmer', 'lumberjack'],
   dailyMissions: INITIAL_DAILY_MISSIONS,
   woodConsumedPerTurn: 1,
   turn: 1,
@@ -647,9 +801,12 @@ export const INITIAL_STATE: GameState = {
   dayOfSeason: 1,
   currentEra: 1,
   resources: {
-    food: 20,
-    wood: 15,
-    stone: 5,
+    // Abertura (Fase 4): a vila começa com o básico — um pouco de comida
+    // que os dois carregavam, e mais nada. Madeira, pedra e argila precisam
+    // ser recolhidas e exploradas a partir do zero.
+    food: 6,
+    wood: 0,
+    stone: 0,
     clay: 0,
     knowledge: 0,
   },
@@ -668,4 +825,23 @@ export const INITIAL_STATE: GameState = {
   soundEnabled: true,
   gameWon: false,
   zigguratStagesCompleted: 0,
+  journal: [
+    {
+      id: 'j-1-0',
+      turn: 1,
+      year: 1,
+      season: 'Primavera',
+      text: '🌱 Enki e Inanna acordaram num lugar desconhecido, sem saber como foram parar ali. Antes que a noite caia, precisam de fogo.',
+    },
+  ],
+  completedObjectives: [],
+  introSeen: false,
+  // Abertura (Fase 4): a primeira fogueira ainda não foi acesa.
+  campfireLit: false,
+  firstNightResolved: false,
+  darknessCinematic: false,
+  // O mapa começa selvagem: pedreira e argila ainda não foram descobertas.
+  quarryDiscovered: false,
+  clayDiscovered: false,
+  nightAccelerated: false,
 };

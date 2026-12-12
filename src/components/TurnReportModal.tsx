@@ -34,7 +34,7 @@ export const TurnReportModal: React.FC<TurnReportModalProps> = ({ report, onClos
         <div className="p-6 space-y-4">
           {/* Starvation or Harvest Alert */}
           {report.foodConsumed > (report.foodProduced + 10) && (
-            <div className="bg-amber-50 border-2 border-amber-400 rounded-xl p-3 flex items-start gap-2.5">
+            <div className="bg-amber-50 border-2 border-[#D4A843] rounded-xl p-3 flex items-start gap-2.5">
               <AlertTriangle className="text-amber-700 shrink-0 mt-0.5" size={18} />
               <div className="text-xs text-amber-900 leading-relaxed">
                 <span className="font-bold">Atenção ao estoque de trigo:</span> Sua população consumiu mais grãos do que colheu nesta estação. Certifique-se de manter agricultores suficientes!
@@ -53,48 +53,48 @@ export const TurnReportModal: React.FC<TurnReportModalProps> = ({ report, onClos
               <div className="bg-[#F8EFE2] rounded-lg p-2 border border-stone-200">
                 <div className="flex items-center justify-between font-bold text-stone-800">
                   <span>🌾 Trigo Colhido</span>
-                  <span className="text-emerald-700">+{report.foodProduced}</span>
+                  <span className="text-[#55684A]">+{report.foodProduced}</span>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-stone-500 mt-1">
                   <span>Consumido (Alimentação)</span>
-                  <span className="text-red-600 font-bold">-{report.foodConsumed}</span>
+                  <span className="text-[#A84A32] font-bold">-{report.foodConsumed}</span>
                 </div>
               </div>
 
               {/* Wood */}
               <div className="bg-[#F8EFE2] rounded-lg p-2 border border-stone-200 flex items-center justify-between font-bold text-stone-800">
                 <span>🪵 Madeira Obtida</span>
-                <span className="text-emerald-700">+{report.woodProduced}</span>
+                <span className="text-[#55684A]">+{report.woodProduced}</span>
               </div>
 
               {/* Stone */}
               <div className="bg-[#F8EFE2] rounded-lg p-2 border border-stone-200 flex items-center justify-between font-bold text-stone-800">
                 <span>🪨 Pedra Extraída</span>
-                <span className="text-emerald-700">+{report.stoneProduced}</span>
+                <span className="text-[#55684A]">+{report.stoneProduced}</span>
               </div>
 
               {/* Clay */}
               <div className="bg-[#F8EFE2] rounded-lg p-2 border border-stone-200 flex items-center justify-between font-bold text-stone-800">
                 <span>🧱 Argila Moldada</span>
-                <span className="text-emerald-700">+{report.clayProduced}</span>
+                <span className="text-[#55684A]">+{report.clayProduced}</span>
               </div>
             </div>
 
             {/* Knowledge */}
-            <div className="bg-purple-50 rounded-lg p-2 border border-purple-200 flex items-center justify-between text-xs font-bold text-purple-900">
+            <div className="bg-purple-50 rounded-lg p-2 border border-purple-200 flex items-center justify-between text-xs font-bold text-[#3D4A52]">
               <span className="flex items-center gap-1">📜 Saber Ancestral Gerado</span>
-              <span className="text-purple-700">+{report.knowledgeProduced} pts</span>
+              <span className="text-[#5A6B78]">+{report.knowledgeProduced} pts</span>
             </div>
           </div>
 
           {/* Completed Buildings */}
           {report.completedBuildings.length > 0 && (
-            <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-3.5 space-y-1.5">
-              <h5 className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                <Sparkles size={14} className="text-emerald-600" />
+            <div className="bg-[#EEF0E8] border-2 border-[#8A9A7B] rounded-2xl p-3.5 space-y-1.5">
+              <h5 className="text-xs font-bold text-[#3D2F1F] flex items-center gap-1.5">
+                <Sparkles size={14} className="text-[#6B7D57]" />
                 Novas Obras Concluídas na Vila!
               </h5>
-              <ul className="text-xs text-emerald-800 list-disc list-inside font-medium space-y-0.5">
+              <ul className="text-xs text-[#46543C] list-disc list-inside font-medium space-y-0.5">
                 {report.completedBuildings.map((bName, idx) => (
                   <li key={idx} className="font-bold">{bName}</li>
                 ))}

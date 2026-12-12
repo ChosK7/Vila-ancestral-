@@ -1,5 +1,27 @@
 import { GameState, Resources, Technology, Villager } from '../types/game';
 
+/**
+ * Rendimento da coleta contínua em tempo real (o ciclo de gesto de
+ * ~4 s + ida e volta ao armazenamento), reequilibrado para o dia de
+ * 3 minutos.
+ *
+ * Com o dia 5x mais curto em tempo real, um aldeão completa só
+ * ~4-5 ciclos por dia de jogo (antes eram ~20-25): o rendimento por
+ * ciclo sobe em vez de encurtar o gesto, para a animação continuar
+ * legível. Comida rende 2 porque a produção diária do agricultor já
+ * cobre as refeições com folga; madeira/pedra/argila rendem 3.
+ * Isto NÃO muda a coleta da abertura (pilhas/arbustos designados e
+ * autônomos), que continua como foi calculada para a fogueira de 8.
+ */
+export const WORK_GATHER_YIELD = {
+  food: 2,
+  wood: 3,
+  stone: 3,
+  clay: 3,
+} as const;
+
+export type WorkGatherResource = keyof typeof WORK_GATHER_YIELD;
+
 export interface ResourceRates {
   foodNet: number;
   foodProduced: number;
