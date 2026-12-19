@@ -104,9 +104,9 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
   {
     id: 'mission-food-1',
     title: 'Sustento dos Primeiros Colonos',
-    description: 'Acumule 25 feixes de Trigo para nutrir os aldeões sem risco de fome.',
+    description: 'Acumule 15 feixes de Trigo para nutrir os aldeões sem risco de fome.',
     category: 'food',
-    target: 25,
+    target: 15,
     progress: 0,
     rewardText: '+30 XP, +10 Conhecimento',
     rewardXP: 30,
@@ -117,9 +117,9 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
   {
     id: 'mission-wood-1',
     title: 'Reserva Madeireira para Abrigos',
-    description: 'Derrube troncos e atinja 25 de Madeira para preparar novas construções.',
+    description: 'Derrube troncos e atinja 6 de Madeira para preparar novas construções.',
     category: 'wood',
-    target: 25,
+    target: 6,
     progress: 0,
     rewardText: '+35 XP, Desbloqueia Construtor 🔨',
     rewardXP: 35,
@@ -130,9 +130,9 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
   {
     id: 'mission-stone-1',
     title: 'Mineração Primária',
-    description: 'Extraia 12 blocos de Pedra pura da encosta rochosa.',
+    description: 'Extraia 4 blocos de Pedra pura da encosta rochosa.',
     category: 'stone',
-    target: 12,
+    target: 4,
     progress: 0,
     rewardText: '+40 XP, +15 Conhecimento',
     rewardXP: 40,
@@ -142,6 +142,11 @@ export const INITIAL_DAILY_MISSIONS: DailyMission[] = [
   },
 ];
 
+// Custos no modelo de ritmo de 30h aprovado por Carlos em
+// 2026-12-12 (600 dias de jogo até a fase 10): as construções
+// grandes escalam para o arco longo, combinando com a coleta por
+// aldeão/dia por ferramenta (pedra 3, polida 4, cobre 7, bronze
+// 10, ferro 14). A cabana mantém 20 madeiras — é a meta da fase 2.
 export const INITIAL_BUILDINGS: Record<string, Building> = {
   // Moradias
   hut: {
@@ -151,7 +156,9 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     category: 'housing',
     cost: { wood: 20 },
     requiredEra: 1,
-    count: 1,
+    // Abertura (Fase 4): a vila começa sem nada — nem cabana. A primeira
+    // cabana é construída pelo jogador depois da primeira fogueira.
+    count: 0,
     housingCap: 2,
     benefitsDescription: '+2 Vagas para aldeões',
     icon: 'hut',
@@ -163,7 +170,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Casa Circular de Pedra',
     description: 'Habitação resistente de blocos de calcário seco com teto de colmo espesso. Dá conforto e estabilidade térmica.',
     category: 'housing',
-    cost: { wood: 25, stone: 30 },
+    cost: { wood: 40, stone: 50 },
     requiredEra: 2,
     requiredTech: 'circular_masonry',
     count: 0,
@@ -178,7 +185,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Casa Longa Comunitária',
     description: 'Sede central da vila onde anciãos se reúnem com mapas e as tarefas são formalmente distribuídas.',
     category: 'housing',
-    cost: { wood: 65, stone: 45, clay: 25 },
+    cost: { wood: 120, stone: 90, clay: 50 },
     requiredEra: 3,
     requiredTech: 'division_of_labor',
     count: 0,
@@ -194,7 +201,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Complexo Residencial de Adobe',
     description: 'Bairro planejado de casas de tijolos cozidos com terraços e pátios internos.',
     category: 'housing',
-    cost: { wood: 40, stone: 80, clay: 70 },
+    cost: { wood: 80, stone: 160, clay: 140 },
     requiredEra: 4,
     requiredTech: 'urban_planning',
     count: 0,
@@ -211,11 +218,11 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Silo & Celeiro de Grãos',
     description: 'Estrutura elevada que protege feixes de trigo colhidos contra roedores e umidade.',
     category: 'production',
-    cost: { wood: 30, stone: 15 },
+    cost: { wood: 50, stone: 30 },
     requiredEra: 1,
     requiredTech: 'basketry',
     count: 0,
-    benefitsDescription: '+100 capacidade máxima de alimentos e previne perdas',
+    benefitsDescription: '+200 capacidade de alimentos, +150 de madeira, pedra e argila; previne perdas',
     icon: 'granary',
     constructionTurnsTotal: 1,
     constructionTurnsLeft: 0,
@@ -225,7 +232,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Almofarizes & Moenda de Grãos',
     description: 'Estações de pedra onde farinha fina é pilada diariamente. Multiplica o valor calórico do trigo.',
     category: 'production',
-    cost: { stone: 35 },
+    cost: { stone: 60 },
     requiredEra: 2,
     requiredTech: 'mortar_pestle',
     count: 0,
@@ -239,7 +246,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Poço Circular de Água Fresca',
     description: 'Poço profundo revestido de pedras que irriga os campos próximos e sacia a sede da aldeia.',
     category: 'production',
-    cost: { wood: 15, stone: 40 },
+    cost: { wood: 30, stone: 70 },
     requiredEra: 2,
     requiredTech: 'basic_irrigation',
     count: 0,
@@ -253,7 +260,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Fossa de Cozimento & Caldeirão',
     description: 'Círculo de pedras quentes e fogueira comunitária onde o pão e sopas quentes são partilhados.',
     category: 'production',
-    cost: { wood: 20, stone: 25 },
+    cost: { wood: 40, stone: 50 },
     requiredEra: 2,
     requiredTech: 'circular_masonry',
     count: 0,
@@ -268,7 +275,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Olaria & Forno de Argila',
     description: 'Forno de alta temperatura para cozer vasos de armazenamento, telhas e tijolos de argila.',
     category: 'production',
-    cost: { wood: 35, clay: 35 },
+    cost: { wood: 60, clay: 60 },
     requiredEra: 2,
     requiredTech: 'pottery',
     count: 0,
@@ -282,7 +289,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Escola de Escribas & Registros',
     description: 'Local onde escribas talham marcas em tábuas de argila úmida para registrar estoques e astronomia.',
     category: 'production',
-    cost: { wood: 30, stone: 30, clay: 45 },
+    cost: { wood: 60, stone: 60, clay: 90 },
     requiredEra: 3,
     requiredTech: 'clay_tablets',
     count: 0,
@@ -298,7 +305,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Muralhas Ciclópicas e Portão',
     description: 'Muralhas maciças de blocos talhados com andaimes de madeira e guaritas com arqueiros.',
     category: 'defense',
-    cost: { wood: 50, stone: 90 },
+    cost: { wood: 120, stone: 220 },
     requiredEra: 3,
     requiredTech: 'stone_fortifications',
     count: 0,
@@ -312,7 +319,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'Guindastes e Roldanas de Madeira',
     description: 'Engenhosas vigas e roldanas de corda que içam blocos de várias toneladas com facilidade.',
     category: 'production',
-    cost: { wood: 60, stone: 30, clay: 20 },
+    cost: { wood: 120, stone: 60, clay: 40 },
     requiredEra: 4,
     requiredTech: 'pulleys_cranes',
     count: 0,
@@ -327,7 +334,7 @@ export const INITIAL_BUILDINGS: Record<string, Building> = {
     name: 'O Grande Zigurate (Maravilha)',
     description: 'Pirâmide monumental em terraços que toca as nuvens. O ápice da civilização e da glória da sua cidade!',
     category: 'wonder',
-    cost: { wood: 100, stone: 200, clay: 150, knowledge: 80 },
+    cost: { wood: 400, stone: 800, clay: 600, knowledge: 300 },
     requiredEra: 4,
     requiredTech: 'monumental_architecture',
     count: 0,
@@ -490,13 +497,23 @@ export const RANDOM_EVENTS: GameEvent[] = [
     options: [
       {
         text: 'Abençoar a colheita',
-        effectText: '+20 Trigo e +10 Moral na vila',
+        effectText: '+20 Trigo para os celeiros',
         action: (state) => ({
           resources: {
             ...state.resources,
             food: state.resources.food + 20,
           },
-          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 10) })),
+        }),
+      },
+      {
+        text: 'Celebrar com uma festa da colheita',
+        effectText: 'Gasta 5 Trigo; +20 Moral na vila',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            food: Math.max(0, state.resources.food - 5),
+          },
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 20) })),
         }),
       },
     ],
@@ -580,6 +597,16 @@ export const RANDOM_EVENTS: GameEvent[] = [
           },
         }),
       },
+      {
+        text: 'Vender o barro aos mercadores do rio',
+        effectText: 'Em vez da argila, +25 Madeira',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            wood: state.resources.wood + 25,
+          },
+        }),
+      },
     ],
   },
   {
@@ -608,6 +635,16 @@ export const RANDOM_EVENTS: GameEvent[] = [
           }
         },
       },
+      {
+        text: 'Apagar a fogueira e esperar em silêncio',
+        effectText: 'Gasta 5 Trigo em oferendas; sem confronto e sem perdas maiores',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            food: Math.max(0, state.resources.food - 5),
+          },
+        }),
+      },
     ],
   },
   {
@@ -626,19 +663,141 @@ export const RANDOM_EVENTS: GameEvent[] = [
           },
         }),
       },
+      {
+        text: 'Ensinar o céu aos jovens da vila',
+        effectText: '+10 Conhecimento e +10 Moral',
+        action: (state) => ({
+          resources: {
+            ...state.resources,
+            knowledge: state.resources.knowledge + 10,
+          },
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.min(100, v.morale + 10) })),
+        }),
+      },
+    ],
+  },
+  {
+    id: 'river_trader',
+    title: 'Mercador do Rio com Carga de Grãos',
+    description: 'Um mercador atracou sua canoa na margem com sacos de trigo e ofereceu troca: madeira boa por comida, ou argila por saber.',
+    imageTheme: 'trader',
+    options: [
+      {
+        text: 'Trocar madeira por trigo',
+        effectText: 'Gasta até 20 Madeira; +30 Trigo (proporcional ao pago)',
+        action: (state) => {
+          const paid = Math.min(20, state.resources.wood);
+          return {
+            resources: {
+              ...state.resources,
+              wood: state.resources.wood - paid,
+              food: state.resources.food + Math.round(paid * 1.5),
+            },
+          };
+        },
+      },
+      {
+        text: 'Trocar argila por conhecimento',
+        effectText: 'Gasta até 10 Argila; +15 Conhecimento (proporcional ao pago)',
+        action: (state) => {
+          const paid = Math.min(10, state.resources.clay);
+          return {
+            resources: {
+              ...state.resources,
+              clay: state.resources.clay - paid,
+              knowledge: state.resources.knowledge + Math.round(paid * 1.5),
+            },
+          };
+        },
+      },
+    ],
+  },
+  {
+    id: 'drought',
+    title: 'Seca no Vale',
+    description: 'O rio baixou e o sol castiga os campos. Os celeiros têm trigo, mas cada decisão agora pesa: racionar e aguentar, ou abrir os estoques e manter o ânimo da vila.',
+    imageTheme: 'scout',
+    options: [
+      {
+        text: 'Racionar água e comida',
+        effectText: 'Nada é gasto; -10 Moral na vila',
+        action: (state) => ({
+          villagers: state.villagers.map((v) => ({ ...v, morale: Math.max(20, v.morale - 10) })),
+        }),
+      },
+      {
+        text: 'Abrir os celeiros para todos',
+        effectText: 'Gasta até 15 Trigo; +1 Moral por trigo partilhado',
+        action: (state) => {
+          const shared = Math.min(15, state.resources.food);
+          return {
+            resources: {
+              ...state.resources,
+              food: state.resources.food - shared,
+            },
+            villagers: state.villagers.map((v) => ({
+              ...v,
+              morale: Math.min(100, v.morale + shared),
+            })),
+          };
+        },
+      },
     ],
   },
 ];
 
+/**
+ * Evento roteirizado da primeira noite (Fase 4 — abertura). Não é sorteio:
+ * dispara uma única vez, na noite do dia 1, se a fogueira estiver acesa.
+ * Sem a fogueira, a noite 1 termina em derrota pelas trevas (ver
+ * OpeningSystem.resolveFirstNight), nunca neste evento.
+ */
+export const FIRST_NIGHT_EVENT: GameEvent = {
+  id: 'first_night_eyes',
+  title: 'Olhos na Escuridão',
+  description:
+    'A primeira noite caiu. Da floresta vêm sons de animais, galhos estalando — e, na escuridão além do círculo de luz, pares de olhos que observam os dois. Não são lobos. Algo desconhecido se move dentro do breu, esperando o fogo fraquejar.',
+  imageTheme: 'darkness',
+  options: [
+    {
+      text: 'Manter o fogo alto a noite toda',
+      effectText: 'O fogo arde forte; os olhos recuam. +10 Moral',
+      action: (state) => ({
+        villagers: state.villagers.map((v) => ({
+          ...v,
+          morale: Math.min(100, v.morale + 10),
+        })),
+      }),
+    },
+    {
+      text: 'Apagar as brasas e vigiar em silêncio',
+      effectText: 'Vocês passam a noite em vigília, de olhos abertos. +10 Conhecimento',
+      action: (state) => ({
+        resources: {
+          ...state.resources,
+          knowledge: state.resources.knowledge + 10,
+        },
+      }),
+    },
+  ],
+};
+
 export const INITIAL_STATE: GameState = {
   playerName: 'Líder da Vila',
+  playerNameLocked: false,
   autoAssignIdle: true,
-  gameHour: 5.6,
+  // Decisão de Carlos (2026-12-12): o dia 1 começa às 15:00, com a
+  // tarde já avançando. Até as 21:30 são 6,5 horas de jogo, cerca de
+  // 49 segundos reais — tempo de os dois recolherem sozinhos as 6
+  // madeiras das pilhas, incluindo os 4 s do acordar.
+  gameHour: 15.0,
   isTimePaused: false,
   villageLevel: 1,
   villageXP: 0,
   xpToNextLevel: 100,
-  unlockedJobs: ['farmer', 'lumberjack', 'quarryman'],
+  // Abertura (Fase 4): o pedreiro só existe depois que a pedreira é
+  // descoberta (nível 2 da vila). No início, só agricultor e lenhador.
+  unlockedJobs: ['farmer', 'lumberjack'],
   dailyMissions: INITIAL_DAILY_MISSIONS,
   woodConsumedPerTurn: 1,
   turn: 1,
@@ -647,17 +806,20 @@ export const INITIAL_STATE: GameState = {
   dayOfSeason: 1,
   currentEra: 1,
   resources: {
-    food: 20,
-    wood: 15,
-    stone: 5,
+    // Abertura (Fase 4): a vila começa com o básico — um pouco de comida
+    // que os dois carregavam, e mais nada. Madeira, pedra e argila precisam
+    // ser recolhidas e exploradas a partir do zero.
+    food: 6,
+    wood: 0,
+    stone: 0,
     clay: 0,
     knowledge: 0,
   },
   maxStorage: {
-    food: 100,
-    wood: 100,
-    stone: 80,
-    clay: 80,
+    food: 200,
+    wood: 200,
+    stone: 200,
+    clay: 200,
   },
   villagers: INITIAL_VILLAGERS,
   buildings: INITIAL_BUILDINGS,
@@ -668,4 +830,23 @@ export const INITIAL_STATE: GameState = {
   soundEnabled: true,
   gameWon: false,
   zigguratStagesCompleted: 0,
+  journal: [
+    {
+      id: 'j-1-0',
+      turn: 1,
+      year: 1,
+      season: 'Primavera',
+      text: '🌱 Enki e Inanna acordaram num lugar desconhecido, com a tarde já avançando e o sol descendo. Antes que a noite caia, precisam de fogo.',
+    },
+  ],
+  completedObjectives: [],
+  introSeen: false,
+  // Abertura (Fase 4): a primeira fogueira ainda não foi acesa.
+  campfireLit: false,
+  firstNightResolved: false,
+  darknessCinematic: false,
+  // O mapa começa selvagem: pedreira e argila ainda não foram descobertas.
+  quarryDiscovered: false,
+  clayDiscovered: false,
+  nightAccelerated: false,
 };

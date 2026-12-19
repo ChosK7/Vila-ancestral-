@@ -2,14 +2,21 @@ import { Building, GameState, Resources, Technology } from '../types/game';
 
 /**
  * Calcula os limites máximos de armazenamento com base no número de celeiros (granary).
+ *
+ * Tetos dimensionados para os custos do modelo de ritmo de 30h
+ * (600 dias de jogo): a base de 200 já paga as construções de meio
+ * de jogo (Casa Longa, Adobe, Guindastes), as Muralhas (220 de
+ * pedra) pedem 1 celeiro e o Grande Zigurate (400/800/600) pede 4
+ * celeiros — armazenamento vira parte do planejamento do fim de
+ * jogo, sem exigir dezenas de celeiros.
  */
 export function calculateStorageCaps(buildings: Record<string, Building>): GameState['maxStorage'] {
   const granariesCount = buildings.granary?.count || 0;
   return {
-    food: 120 + granariesCount * 100,
-    wood: 120 + granariesCount * 40,
-    stone: 100 + granariesCount * 40,
-    clay: 100 + granariesCount * 40,
+    food: 200 + granariesCount * 200,
+    wood: 200 + granariesCount * 150,
+    stone: 200 + granariesCount * 150,
+    clay: 200 + granariesCount * 150,
   };
 }
 

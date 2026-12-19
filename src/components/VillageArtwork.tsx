@@ -883,14 +883,14 @@ export const VillageArtwork: React.FC<VillageArtworkProps> = ({
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                      <span className="text-[11px] font-bold text-[#55684A] bg-[#EEF0E8] px-1.5 py-0.5 rounded border border-[#C3CDB6]">
                         {vil.morale}% Moral
                       </span>
                     </div>
                   </div>
                   <div className="text-[11px] font-medium text-stone-600 mb-1 flex items-center justify-between">
                     <span>⏰ Expediente: <strong>{decimalToTimeString(vil.workStart ?? 7.0)} – {decimalToTimeString(vil.workEnd ?? 17.0)}</strong></span>
-                    <span className={`text-[10px] font-bold px-1 rounded ${vil.isWorking ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700'}`}>
+                    <span className={`text-[10px] font-bold px-1 rounded ${vil.isWorking ? 'bg-[#E7EADF] text-[#46543C]' : 'bg-stone-200 text-stone-700'}`}>
                       {vil.isWorking ? 'Em serviço' : 'Descanso'}
                     </span>
                   </div>

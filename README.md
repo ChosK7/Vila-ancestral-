@@ -12,9 +12,13 @@ A vitória é construir o Grande Zigurate.
 - Pesquise tecnologias para avançar de era.
 - Sobreviva a eventos aleatórios e às estações.
 
-Regras de tempo: 1 dia de jogo dura 15 minutos reais. Há refeições às 6h, 12h e 19h30, estações de 20 dias e ciclo dia/noite. O progresso é salvo no navegador, em `localStorage`.
+Regras de tempo: 1 dia de jogo dura 3 minutos reais. Há refeições às 6h, 12h e 19h30, estações de 20 dias e ciclo dia/noite. O progresso é salvo no navegador, em `localStorage`.
 
-São 4 eras, 8 tipos de trabalho, 13 construções, 12 tecnologias e 5 eventos aleatórios.
+São 4 eras, 8 tipos de trabalho, 13 construções, 12 tecnologias e 7 eventos aleatórios.
+
+## História
+
+Enki e Inanna chegam a um vale fértil com duas foices e uma promessa: erguer uma vila que dure mais que eles. O botão **História** mostra a introdução, um objetivo por era (cumprir rende +15 Conhecimento) e a crônica da vila, que registra eras, construções, eventos, mortes e a vitória. Cada evento oferece duas escolhas com consequências diferentes — e as trocas só valem o que a vila realmente tem para pagar.
 
 ## Como rodar
 

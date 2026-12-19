@@ -1,14 +1,16 @@
 import * as THREE from 'three';
+import { EARTH, addInkOutline, toon } from './style';
 
-// Materials
-const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
-const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
-const thatchMat = new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.95 });
-const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
-const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
-const adobeMat = new THREE.MeshStandardMaterial({ color: 0xc49a6c, roughness: 0.9 });
-const mudbrickMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 });
-const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.4, roughness: 0.3 });
+// Materials — ilustração plana: toon em cores de terra (a pedra fria
+// azulada virou pedra quente; o tijolo laranja virou terracota).
+const woodMat = toon(EARTH.wood);
+const darkWoodMat = toon(EARTH.woodDark);
+const thatchMat = toon(EARTH.wheat);
+const stoneMat = toon(EARTH.stoneWarm);
+const darkStoneMat = toon(EARTH.stoneDark);
+const adobeMat = toon(0xc49a6c);
+const mudbrickMat = toon(EARTH.terracotta);
+const goldMat = toon(EARTH.ochre);
 
 export function createCampfireMesh(): THREE.Group {
   const group = new THREE.Group();
@@ -34,9 +36,9 @@ export function createCampfireMesh(): THREE.Group {
     group.add(log);
   }
 
-  // Fire Flame
+  // Fire Flame — vermelho terroso, não vermelho vivo
   const flameGeo = new THREE.ConeGeometry(0.18, 0.4, 6);
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xe85d3d });
   const flame = new THREE.Mesh(flameGeo, flameMat);
   flame.position.y = 0.25;
   flame.name = 'flame';
@@ -69,6 +71,7 @@ export function createHutMesh(): THREE.Group {
   base.position.y = 0.6;
   base.castShadow = true;
   base.receiveShadow = true;
+  addInkOutline(base, 1.03);
   group.add(base);
 
   // Conical Thatch Roof
@@ -76,6 +79,7 @@ export function createHutMesh(): THREE.Group {
   const roof = new THREE.Mesh(roofGeo, thatchMat);
   roof.position.y = 1.85;
   roof.castShadow = true;
+  addInkOutline(roof, 1.04);
   group.add(roof);
 
   // Doorway
@@ -98,6 +102,7 @@ export function createStoneDwellingMesh(): THREE.Group {
   wall.position.y = 0.7;
   wall.castShadow = true;
   wall.receiveShadow = true;
+  addInkOutline(wall, 1.03);
   group.add(wall);
 
   // Thatched roof with overhanging rim
@@ -105,6 +110,7 @@ export function createStoneDwellingMesh(): THREE.Group {
   const roof = new THREE.Mesh(roofGeo, thatchMat);
   roof.position.y = 2.1;
   roof.castShadow = true;
+  addInkOutline(roof, 1.04);
   group.add(roof);
 
   // Wooden lintel door
@@ -147,6 +153,7 @@ export function createGranaryMesh(): THREE.Group {
   const box = new THREE.Mesh(boxGeo, mudbrickMat);
   box.position.y = 1.45;
   box.castShadow = true;
+  addInkOutline(box, 1.03);
   group.add(box);
 
   // Pitched Roof
@@ -155,11 +162,12 @@ export function createGranaryMesh(): THREE.Group {
   roof.position.y = 2.6;
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
+  addInkOutline(roof, 1.04);
   group.add(roof);
 
   // Stacks of grain sacks/crates on side
   const sackGeo = new THREE.SphereGeometry(0.25, 8, 8);
-  const sackMat = new THREE.MeshStandardMaterial({ color: 0xd4a373 });
+  const sackMat = toon(0xd4a373);
   for (let i = 0; i < 3; i++) {
     const sack = new THREE.Mesh(sackGeo, sackMat);
     sack.position.set(1.2 + i * 0.2, 0.2, 0.5);
@@ -179,11 +187,12 @@ export function createWellMesh(): THREE.Group {
   const basin = new THREE.Mesh(basinGeo, stoneMat);
   basin.position.y = 0.4;
   basin.castShadow = true;
+  addInkOutline(basin, 1.03);
   group.add(basin);
 
-  // Water Disc
+  // Water Disc — azul empoeirado, não azul vivo
   const waterGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.05, 16);
-  const waterMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.1, metalness: 0.6 });
+  const waterMat = toon(EARTH.dustyBlue);
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.position.y = 0.65;
   group.add(water);
@@ -224,6 +233,7 @@ export function createLonghouseMesh(): THREE.Group {
   const hall = new THREE.Mesh(hallGeo, woodMat);
   hall.position.y = 0.8;
   hall.castShadow = true;
+  addInkOutline(hall, 1.03);
   group.add(hall);
 
   // Crossed Timbers Roof
@@ -269,6 +279,7 @@ export function createZigguratMesh(tierCount: number = 4): THREE.Group {
     tierMesh.position.y = currentY + dim.h / 2;
     tierMesh.castShadow = true;
     tierMesh.receiveShadow = true;
+    addInkOutline(tierMesh, 1.02);
     group.add(tierMesh);
 
     currentY += dim.h;
@@ -305,11 +316,12 @@ export function createTreeMesh(): THREE.Group {
   trunk.castShadow = true;
   group.add(trunk);
 
-  // Foliage (Stylized clustered spheres)
-  const foliageMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
+  // Foliage (Stylized clustered spheres) — verde sálvia, não verde vivo
+  const foliageMat = toon(EARTH.sage);
   const mainFoliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9), foliageMat);
   mainFoliage.position.y = 1.8;
   mainFoliage.castShadow = true;
+  addInkOutline(mainFoliage, 1.05);
   group.add(mainFoliage);
 
   const subFoliage1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65), foliageMat);
@@ -329,7 +341,7 @@ export function createWheatPatchMesh(): THREE.Group {
 
   // Base cultivated soil bed
   const soilGeo = new THREE.PlaneGeometry(3.5, 3.5);
-  const soilMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 1.0 });
+  const soilMat = toon(0x8a6d3b);
   const soil = new THREE.Mesh(soilGeo, soilMat);
   soil.rotation.x = -Math.PI / 2;
   soil.position.y = 0.01;
@@ -338,7 +350,7 @@ export function createWheatPatchMesh(): THREE.Group {
 
   // Stalks of golden wheat
   const stalkGeo = new THREE.CylinderGeometry(0.015, 0.02, 0.8, 4);
-  const wheatMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 });
+  const wheatMat = toon(EARTH.wheat);
   const earGeo = new THREE.ConeGeometry(0.05, 0.25, 4);
 
   for (let x = -1.4; x <= 1.4; x += 0.45) {
@@ -382,16 +394,16 @@ export function createClayPitMesh(): THREE.Group {
 
   // Terracotta moist clay soil bed
   const bedGeo = new THREE.PlaneGeometry(3.6, 3.2);
-  const bedMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.6 });
+  const bedMat = toon(EARTH.terracotta);
   const bed = new THREE.Mesh(bedGeo, bedMat);
   bed.rotation.x = -Math.PI / 2;
   bed.position.y = 0.015;
   bed.receiveShadow = true;
   group.add(bed);
 
-  // Water puddle / alluvial clay water
+  // Water puddle / alluvial clay water — azul empoeirado
   const puddleGeo = new THREE.CircleGeometry(0.7, 16);
-  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.2 });
+  const puddleMat = toon(EARTH.dustyBlueLight);
   const puddle = new THREE.Mesh(puddleGeo, puddleMat);
   puddle.rotation.x = -Math.PI / 2;
   puddle.position.set(-0.5, 0.02, 0.4);
@@ -400,7 +412,7 @@ export function createClayPitMesh(): THREE.Group {
   // Clay mounds / dug earth
   for (let i = 0; i < 4; i++) {
     const moundGeo = new THREE.SphereGeometry(0.35 + Math.random() * 0.2, 8, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
-    const moundMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.9 });
+    const moundMat = toon(0x8a5a3b);
     const mound = new THREE.Mesh(moundGeo, moundMat);
     mound.position.set((Math.random() - 0.5) * 1.8, 0, (Math.random() - 0.5) * 1.6);
     mound.castShadow = true;
@@ -410,7 +422,7 @@ export function createClayPitMesh(): THREE.Group {
   // Raw terracotta pots drying in the sun
   for (let i = 0; i < 3; i++) {
     const potGeo = new THREE.CylinderGeometry(0.12, 0.08, 0.25, 8);
-    const potMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.7 });
+    const potMat = toon(EARTH.terracotta);
     const pot = new THREE.Mesh(potGeo, potMat);
     pot.position.set(0.8 + (i % 2) * 0.25, 0.12, -0.6 + i * 0.3);
     pot.castShadow = true;
@@ -485,7 +497,7 @@ export function createElderDeskMesh(): THREE.Group {
 
   // Clay tablets on desk
   const tabGeo = new THREE.BoxGeometry(0.2, 0.04, 0.15);
-  const tabMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.8 });
+  const tabMat = toon(EARTH.ochre);
   const tab1 = new THREE.Mesh(tabGeo, tabMat);
   tab1.position.set(-0.25, 0.72, 0.05);
   tab1.rotation.y = 0.2;
@@ -531,7 +543,7 @@ export function createGuardPostMesh(): THREE.Group {
   group.add(bannerArm);
 
   const bannerGeo = new THREE.PlaneGeometry(0.45, 0.7);
-  const bannerMat = new THREE.MeshStandardMaterial({ color: 0xd97706, side: THREE.DoubleSide });
+  const bannerMat = toon(EARTH.terracotta, { side: THREE.DoubleSide });
   const banner = new THREE.Mesh(bannerGeo, bannerMat);
   banner.position.set(0.3, 2.05, 0);
   group.add(banner);
