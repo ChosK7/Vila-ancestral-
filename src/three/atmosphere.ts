@@ -7,9 +7,9 @@ import { EARTH } from './style';
  * fogueira. Só clima visual/sonoro — nenhuma regra de jogo muda aqui.
  *
  * Performance no celular é requisito: tetos baixos de partículas
- * (fagulhas, fumaça, vaga-lumes), arrays pré-alocados e nenhuma
+ * (fagulhas, fumaça, vaga-lumes, poeira), arrays pré-alocados e nenhuma
  * alocação por frame nos updates. Os helpers puros (escuridão, névoa,
- * estrelas, tremulação, tinta sazonal) são testáveis sem WebGL.
+ * poeira, sombra, tremulação, tinta sazonal) são testáveis sem WebGL.
  */
 
 // ---------------------------------------------------------------------------
@@ -30,7 +30,7 @@ const normalizeHour = (hour: number): number => ((hour % 24) + 24) % 24;
  * Fator de escuridão 0..1 a partir da hora do jogo: 0 no dia pleno,
  * sobe no entardecer (17:30→20:30, acompanhando os olhos vermelhos
  * que surgem às 19:00), 1 na noite fechada e desce no amanhecer
- * (04:30→07:00). É o relógio único do clima: névoa, estrelas,
+ * (04:30→07:00). É o relógio único do clima: névoa, poeira do dia,
  * fagulhas e vaga-lumes leem daqui, então tudo escurece junto.
  */
 export function getDarknessFactor(hour: number): number {
@@ -63,9 +63,30 @@ export function getFogDensity(hour: number): number {
   return 0.021 + 0.011 * getDarknessFactor(hour);
 }
 
-/** Estrelas: só com a escuridão bem fechada, fade longo e suave. */
-export function getStarsOpacity(hour: number): number {
-  return 0.92 * smoothstep(0.3, 0.9, getDarknessFactor(hour));
+/**
+ * Poeira/pólen na luz do dia: o contraponto diurno dos vaga-lumes.
+ * A câmera isométrica olha de cima (phi máximo de ~69° a partir da
+ * vertical, FOV de 45°: o raio superior da tela mal passa de +1,7°
+ * acima do horizonte, e a mata da borda tapa esse filete), então o
+ * céu — e qualquer cúpula de estrelas — fica fora do enquadramento
+ * em posição normal. O esforço vai para partículas dentro da
+ * clareira, visíveis de dia e sumindo com a escuridão.
+ */
+export function getDustMoteFactor(hour: number): number {
+  return 1 - getDarknessFactor(hour);
+}
+
+/**
+ * Força da sombra da luz direcional (sol/lua). De dia ela é plena e
+ * legível; à noite cai para 0,2 — quem manda na luz é a fogueira,
+ * e as sombras longas e retas da lua (árvores da borda projetando
+ * faixas pela clareira) viram só um véu. A fogueira não projeta
+ * sombra de verdade: PointLight com sombra é cubemap de 6 passes,
+ * caro demais para o celular; o halo e a luz pontual fazem o papel
+ * difuso. A transição acompanha a escuridão, sem degrau.
+ */
+export function getDirectionalShadowIntensity(hour: number): number {
+  return 1 - 0.8 * getDarknessFactor(hour);
 }
 
 /**
@@ -123,7 +144,7 @@ export function getSeasonTint(seasonIndex: number): SeasonTint {
 }
 
 // ---------------------------------------------------------------------------
-// Textura suave compartilhada (fumaça e brilho da fogueira)
+// Texturas suaves compartilhadas (brilho, partículas e fumaça)
 // ---------------------------------------------------------------------------
 
 let softTexture: THREE.Texture | null = null;
@@ -135,15 +156,55 @@ function getSoftGlowTexture(): THREE.Texture | null {
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    // Falloff longo: o alfa já é quase zero bem antes da borda do
+    // sprite, para nenhum corte (chão, oclusão) desenhar linha dura.
+    const gradient = ctx.createRadialGradient(32, 32, 1, 32, 32, 31);
     gradient.addColorStop(0, 'rgba(255,255,255,1)');
-    gradient.addColorStop(0.4, 'rgba(255,255,255,0.45)');
+    gradient.addColorStop(0.35, 'rgba(255,255,255,0.42)');
+    gradient.addColorStop(0.65, 'rgba(255,255,255,0.14)');
+    gradient.addColorStop(0.85, 'rgba(255,255,255,0.03)');
     gradient.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 64, 64);
   }
   softTexture = new THREE.CanvasTexture(canvas);
   return softTexture;
+}
+
+let smokeTexture: THREE.Texture | null = null;
+/**
+ * Puff de fumaça irregular: vários gradientes deslocados somados,
+ * para a silhueta não ser um círculo perfeito de brilho. As bordas
+ * continuam suaves (alfa zero antes da borda do canvas).
+ */
+function getSmokeTexture(): THREE.Texture | null {
+  if (smokeTexture) return smokeTexture;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const blobs: [number, number, number, number][] = [
+      // x, y, raio, alfa
+      [64, 68, 42, 0.55],
+      [44, 58, 30, 0.45],
+      [86, 56, 32, 0.45],
+      [58, 42, 28, 0.4],
+      [78, 84, 30, 0.38],
+      [40, 82, 24, 0.35],
+    ];
+    for (const [x, y, r, a] of blobs) {
+      const gradient = ctx.createRadialGradient(x, y, 1, x, y, r);
+      gradient.addColorStop(0, `rgba(255,255,255,${a})`);
+      gradient.addColorStop(0.6, `rgba(255,255,255,${a * 0.45})`);
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+  }
+  smokeTexture = new THREE.CanvasTexture(canvas);
+  return smokeTexture;
 }
 
 const noRaycast = () => {};
@@ -156,6 +217,29 @@ const noRaycast = () => {};
 
 export const SPARK_COUNT = 40;
 export const SMOKE_COUNT = 12;
+
+/**
+ * Geometria do halo da fogueira: elipse larga e baixa, com a base
+ * acima do chão mesmo no pico da respiração (scale +7%). O sprite
+ * antigo era um círculo de 3,2 centrado a 0,45 de altura: a metade
+ * de baixo atravessava o terreno e a interseção do billboard com o
+ * chão desenhava uma linha reta dura cortando o brilho. Tangente
+ * ao chão + falloff longo da textura = borda invisível em qualquer
+ * ângulo.
+ */
+export const CAMPFIRE_GLOW = { centerY: 0.85, width: 3.3, height: 1.5 };
+
+/**
+ * Opacidade da fumaça ao longo da vida. De dia o pico é 0,24;
+ * à noite 0,20 — presença de verdade contra o escuro (antes o pico
+ * noturno era 0,067 com cor escura, ou seja, invisível), sem virar
+ * nuvem cinza de desenho animado. Quem separa a fumaça do breu à
+ * noite é a cor quente de baixo, iluminada pelo fogo.
+ */
+export function getSmokeOpacity(life01: number, darkness: number): number {
+  const peak = 0.24 - 0.04 * clamp01(darkness);
+  return Math.sin(Math.PI * clamp01(life01)) * peak;
+}
 
 export interface CampfireFx {
   group: THREE.Group;
@@ -200,12 +284,14 @@ export function createCampfireFx(): CampfireFx {
   );
   const sparkMaterial = new THREE.PointsMaterial({
     size: 0.085,
+    map: getSoftGlowTexture() ?? undefined,
     vertexColors: true,
     transparent: true,
     opacity: 0.9,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
+    fog: false,
   });
   const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
   sparks.name = 'campfire-sparks';
@@ -218,16 +304,22 @@ export function createCampfireFx(): CampfireFx {
   const sparkOld = new THREE.Color(0xb34a28);
   const sparkScratch = new THREE.Color();
 
-  // --- Fumaça: poucos sprites suaves subindo, expandindo e se
-  // desfazendo, com deriva de vento. Mais visível de dia/entardecer;
-  // à noite quase some (quem manda é a luz).
-  const smokeTexture = getSoftGlowTexture();
+  // --- Fumaça: poucos sprites irregulares subindo, expandindo e se
+  // desfazendo, com deriva de vento e rotação lenta. A cor muda ao
+  // longo da vida: nasce quente, pegando a luz do fogo por baixo, e
+  // esfria conforme sobe — é isso que a desenha contra o escuro à
+  // noite, sem precisar de opacidade de nuvem.
+  const smokeMap = getSmokeTexture();
   const smokeSprites: THREE.Sprite[] = [];
   const smokeLife = new Float32Array(SMOKE_COUNT);
   const smokeMaxLife = new Float32Array(SMOKE_COUNT);
   const smokePhase = new Float32Array(SMOKE_COUNT);
-  const smokeDayColor = new THREE.Color(0xd8cfc0);
-  const smokeNightColor = new THREE.Color(0x5f574e);
+  const smokeYoungDay = new THREE.Color(0xe2d6c2);
+  const smokeOldDay = new THREE.Color(0xc9bda6);
+  const smokeYoungNight = new THREE.Color(0xa37c55); // âmbar de brasa
+  const smokeOldNight = new THREE.Color(0x6b5f52);
+  const smokeYoungScratch = new THREE.Color();
+  const smokeOldScratch = new THREE.Color();
 
   const respawnSmoke = (i: number, randomAge: boolean) => {
     smokeMaxLife[i] = 3.5 + Math.random() * 2.5;
@@ -237,11 +329,12 @@ export function createCampfireFx(): CampfireFx {
   for (let i = 0; i < SMOKE_COUNT; i++) {
     respawnSmoke(i, true);
     const material = new THREE.SpriteMaterial({
-      map: smokeTexture ?? undefined,
-      color: smokeDayColor,
+      map: smokeMap ?? undefined,
+      color: smokeYoungDay,
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      fog: false,
     });
     const sprite = new THREE.Sprite(material);
     sprite.name = `campfire-smoke-${i}`;
@@ -250,20 +343,22 @@ export function createCampfireFx(): CampfireFx {
     group.add(sprite);
   }
 
-  // --- Brilho: halo quente aditivo ao redor da chama. À noite ele
+  // --- Brilho: halo quente aditivo ao redor da chama, elipse larga
+  // e baixa tangente ao chão (ver CAMPFIRE_GLOW). À noite ele
   // desenha o raio do seguro; de dia é só um calor discreto.
   const glowMaterial = new THREE.SpriteMaterial({
-    map: smokeTexture ?? undefined,
+    map: getSoftGlowTexture() ?? undefined,
     color: 0xf0a848,
     transparent: true,
     opacity: 0.15,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    fog: false,
   });
   const glow = new THREE.Sprite(glowMaterial);
   glow.name = 'campfire-glow';
-  glow.position.y = 0.45;
-  glow.scale.set(3.2, 3.2, 1);
+  glow.position.y = CAMPFIRE_GLOW.centerY;
+  glow.scale.set(CAMPFIRE_GLOW.width, CAMPFIRE_GLOW.height, 1);
   glow.raycast = noRaycast;
   group.add(glow);
 
@@ -293,33 +388,42 @@ export function createCampfireFx(): CampfireFx {
     sparkGeometry.attributes.position.needsUpdate = true;
     sparkGeometry.attributes.color.needsUpdate = true;
 
-    // Fumaça
-    const smokeVisibility = 1 - 0.55 * darkness;
+    // Fumaça: sobe mais alto e maior que antes, com a cor esfriando
+    // ao longo da vida (quente embaixo, fria em cima).
+    smokeYoungScratch.copy(smokeYoungDay).lerp(smokeYoungNight, darkness);
+    smokeOldScratch.copy(smokeOldDay).lerp(smokeOldNight, darkness);
     for (let i = 0; i < SMOKE_COUNT; i++) {
       smokeLife[i] += dt;
       if (smokeLife[i] >= smokeMaxLife[i]) respawnSmoke(i, false);
       const life01 = smokeLife[i] / smokeMaxLife[i];
       const sprite = smokeSprites[i];
-      const rise = 0.55 + life01 * 2.1;
+      const rise = 0.6 + life01 * 2.6;
       sprite.position.set(
-        Math.sin(time * 0.5 + smokePhase[i]) * 0.12 + life01 * 0.55,
+        Math.sin(time * 0.5 + smokePhase[i]) * 0.12 + life01 * 0.7,
         rise,
         Math.cos(time * 0.4 + smokePhase[i]) * 0.12
       );
-      const scale = 0.4 + life01 * 1.15;
+      const scale = 0.55 + life01 * 1.6;
       sprite.scale.set(scale, scale, 1);
       const material = sprite.material as THREE.SpriteMaterial;
-      material.opacity =
-        Math.sin(Math.PI * life01) * 0.15 * smokeVisibility;
+      material.opacity = getSmokeOpacity(life01, darkness);
       material.color
-        .copy(smokeDayColor)
-        .lerp(smokeNightColor, darkness);
+        .copy(smokeYoungScratch)
+        .lerp(smokeOldScratch, life01);
+      // Rotação lenta e alternada: a silhueta irregular gira sem
+      // parecer um carimbo girando.
+      material.rotation =
+        smokePhase[i] + time * 0.06 * (i % 2 === 0 ? 1 : -1);
     }
 
     // Brilho respirando junto com a tremulação da luz.
     const breathe = 1 + 0.07 * campfireFlicker(time);
-    glow.scale.set(3.2 * breathe, 3.2 * breathe, 1);
-    glowMaterial.opacity = 0.1 + 0.26 * darkness;
+    glow.scale.set(
+      CAMPFIRE_GLOW.width * breathe,
+      CAMPFIRE_GLOW.height * breathe,
+      1
+    );
+    glowMaterial.opacity = 0.09 + 0.24 * darkness;
   };
 
   return { group, update };
@@ -361,12 +465,14 @@ export function createFireflies(
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const material = new THREE.PointsMaterial({
     size: 0.14,
+    map: getSoftGlowTexture() ?? undefined,
     vertexColors: true,
     transparent: true,
     opacity: 0.95,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
+    fog: false,
   });
   const points = new THREE.Points(geometry, material);
   points.name = 'fireflies';
@@ -394,6 +500,88 @@ export function createFireflies(
       colors[i * 3] = fireflyColor.r * brightness;
       colors[i * 3 + 1] = fireflyColor.g * brightness;
       colors[i * 3 + 2] = fireflyColor.b * brightness;
+    }
+    geometry.attributes.position.needsUpdate = true;
+    geometry.attributes.color.needsUpdate = true;
+  };
+
+  return { points, update };
+}
+
+// ---------------------------------------------------------------------------
+// Poeira/pólen na luz do dia (o céu não entra no enquadramento
+// isométrico; o clima diurno mora dentro da clareira)
+// ---------------------------------------------------------------------------
+
+export const DUST_MOTE_COUNT = 42;
+
+export interface DustMotes {
+  points: THREE.Points;
+  update: (time: number, hour: number) => void;
+}
+
+export function createDustMotes(
+  heightAt: (x: number, z: number) => number
+): DustMotes {
+  const positions = new Float32Array(DUST_MOTE_COUNT * 3);
+  const colors = new Float32Array(DUST_MOTE_COUNT * 3);
+  const base = new Float32Array(DUST_MOTE_COUNT * 3);
+  const phase = new Float32Array(DUST_MOTE_COUNT);
+
+  for (let i = 0; i < DUST_MOTE_COUNT; i++) {
+    // Dentro da clareira e da zona de trabalho, onde a câmera olha.
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 1.2 + Math.random() * 8.3;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    base[i * 3] = x;
+    base[i * 3 + 1] = heightAt(x, z) + 0.35 + Math.random() * 2.0;
+    base[i * 3 + 2] = z;
+    phase[i] = Math.random() * Math.PI * 2;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const material = new THREE.PointsMaterial({
+    size: 0.09,
+    map: getSoftGlowTexture() ?? undefined,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.5,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+    fog: false,
+  });
+  const points = new THREE.Points(geometry, material);
+  points.name = 'dust-motes';
+  points.raycast = noRaycast;
+  points.frustumCulled = false;
+  points.visible = false;
+
+  // Dourado pálido de pergaminho/areia, dentro da paleta.
+  const moteColor = new THREE.Color(0xe8d9ae);
+
+  const update = (time: number, hour: number) => {
+    const factor = getDustMoteFactor(hour);
+    points.visible = factor > 0.02;
+    if (!points.visible) return;
+    for (let i = 0; i < DUST_MOTE_COUNT; i++) {
+      const p = phase[i];
+      // Deriva lenta levada pela brisa, subindo e descendo de leve.
+      positions[i * 3] =
+        base[i * 3] + Math.sin(time * 0.11 + p) * 1.1 + Math.sin(time * 0.03 + p) * 0.6;
+      positions[i * 3 + 1] =
+        base[i * 3 + 1] + Math.sin(time * 0.17 + p * 1.9) * 0.35;
+      positions[i * 3 + 2] =
+        base[i * 3 + 2] + Math.cos(time * 0.09 + p * 1.3) * 1.1;
+      // Brilho faint que respira: poeira só aparece quando pega a luz.
+      const twinkle = 0.5 + 0.5 * Math.sin(time * 0.7 + p * 4);
+      const brightness = factor * (0.12 + 0.5 * twinkle * twinkle);
+      colors[i * 3] = moteColor.r * brightness;
+      colors[i * 3 + 1] = moteColor.g * brightness;
+      colors[i * 3 + 2] = moteColor.b * brightness;
     }
     geometry.attributes.position.needsUpdate = true;
     geometry.attributes.color.needsUpdate = true;

@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  CAMPFIRE_GLOW,
   campfireFlicker,
+  DUST_MOTE_COUNT,
   getDarknessFactor,
+  getDirectionalShadowIntensity,
+  getDustMoteFactor,
   getFireflyFactor,
   getFogDensity,
   getNightEyeOpenness,
   getSeasonTint,
-  getStarsOpacity,
+  getSmokeOpacity,
   SEASON_TINTS,
   SMOKE_COUNT,
   SPARK_COUNT,
@@ -49,7 +53,7 @@ describe('fator de escuridão', () => {
   });
 });
 
-describe('névoa e estrelas leem da escuridão', () => {
+describe('névoa, poeira e sombra leem da escuridão', () => {
   test('névoa fecha as bordas à noite e abre de dia', () => {
     expect(getFogDensity(12)).toBeCloseTo(0.021, 5);
     expect(getFogDensity(23)).toBeCloseTo(0.032, 5);
@@ -57,13 +61,44 @@ describe('névoa e estrelas leem da escuridão', () => {
     expect(getFogDensity(19)).toBeLessThan(getFogDensity(23));
   });
 
-  test('estrelas só com a escuridão fechada', () => {
-    expect(getStarsOpacity(12)).toBe(0);
-    expect(getStarsOpacity(18.5)).toBe(0);
-    expect(getStarsOpacity(23)).toBeCloseTo(0.92, 5);
-    const rising = getStarsOpacity(19.5);
-    expect(rising).toBeGreaterThan(0);
-    expect(rising).toBeLessThan(0.92);
+  test('poeira/pólen é do dia e some à noite (céu fora do enquadramento)', () => {
+    expect(getDustMoteFactor(12)).toBe(1);
+    expect(getDustMoteFactor(15)).toBe(1);
+    expect(getDustMoteFactor(23)).toBe(0);
+    expect(getDustMoteFactor(2)).toBe(0);
+    const dusk = getDustMoteFactor(19);
+    expect(dusk).toBeGreaterThan(0);
+    expect(dusk).toBeLessThan(1);
+  });
+
+  test('sombra direcional plena de dia e véu à noite', () => {
+    expect(getDirectionalShadowIntensity(12)).toBe(1);
+    expect(getDirectionalShadowIntensity(15)).toBe(1);
+    expect(getDirectionalShadowIntensity(23)).toBeCloseTo(0.2, 5);
+    expect(getDirectionalShadowIntensity(2)).toBeCloseTo(0.2, 5);
+    const dusk = getDirectionalShadowIntensity(19);
+    expect(dusk).toBeGreaterThan(0.2);
+    expect(dusk).toBeLessThan(1);
+  });
+});
+
+describe('fogueira: halo e fumaça', () => {
+  test('halo não atravessa o chão nem no pico da respiração', () => {
+    // Respiração amplia o sprite em até +7%; a base continua acima
+    // do chão, então nenhuma linha de interseção corta o brilho.
+    const bottomAtPeak =
+      CAMPFIRE_GLOW.centerY - (CAMPFIRE_GLOW.height * 1.07) / 2;
+    expect(bottomAtPeak).toBeGreaterThan(0.03);
+    expect(CAMPFIRE_GLOW.width).toBeGreaterThan(CAMPFIRE_GLOW.height);
+  });
+
+  test('fumaça tem presença à noite sem virar nuvem', () => {
+    const nightPeak = getSmokeOpacity(0.5, 1);
+    const dayPeak = getSmokeOpacity(0.5, 0);
+    expect(nightPeak).toBeGreaterThanOrEqual(0.18);
+    expect(dayPeak).toBeLessThanOrEqual(0.26);
+    expect(getSmokeOpacity(0, 1)).toBe(0);
+    expect(getSmokeOpacity(1, 1)).toBeCloseTo(0, 5);
   });
 });
 
@@ -155,5 +190,6 @@ describe('tetos de partículas (performance no celular)', () => {
     expect(SPARK_COUNT).toBeLessThanOrEqual(48);
     expect(SMOKE_COUNT).toBeLessThanOrEqual(16);
     expect(FIREFLY_COUNT).toBeLessThanOrEqual(40);
+    expect(DUST_MOTE_COUNT).toBeLessThanOrEqual(48);
   });
 });

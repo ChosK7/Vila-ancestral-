@@ -51,12 +51,13 @@ import {
   campfireFlicker,
   collectSwayTrees,
   createCampfireFx,
+  createDustMotes,
   createFireflies,
   getDarknessFactor,
+  getDirectionalShadowIntensity,
   getFogDensity,
   getNightEyeOpenness,
   getSeasonTint,
-  getStarsOpacity,
   updateSwayTrees,
 } from './atmosphere';
 
@@ -84,7 +85,7 @@ interface LightingPreset {
 }
 
 const LIGHTING_PRESETS: Record<TimeOfDay, LightingPreset> = {
-  // A densidade da névoa e a opacidade das estrelas não moram mais
+  // A densidade da névoa e a força da sombra direcional não moram
   // nos presets: são contínuas com o fator de escuridão
   // (atmosphere.ts), para o entardecer fechar sem degrau. A tinta
   // sazonal também entra por cima destes alvos, discreta.
@@ -366,24 +367,34 @@ const getChatBubbleTexture = (): THREE.Texture => {
   return chatBubbleTexture;
 };
 
-/** Textura de brilho vermelho (núcleo quente que some nas bordas) para os olhos da noite. */
-let redGlowTexture: THREE.Texture | null = null;
-const getRedGlowTexture = (): THREE.Texture => {
-  if (redGlowTexture) return redGlowTexture;
+/**
+ * Textura do PAR de olhos vermelhos (dois núcleos quentes com vão
+ * escuro entre eles) para os olhos da noite. Um sprite só por par:
+ * com dois sprites deslocados no eixo X do mundo, a separação
+ * projetada colapsava conforme o ângulo da câmera e o par virava
+ * um borrão vermelho único. Na textura, o par lê como par de
+ * qualquer ângulo, com espaçamento e tamanho sempre iguais.
+ */
+let nightEyePairTexture: THREE.Texture | null = null;
+const getNightEyePairTexture = (): THREE.Texture => {
+  if (nightEyePairTexture) return nightEyePairTexture;
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
+  canvas.width = 128;
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    gradient.addColorStop(0, 'rgba(255,255,255,1)');
-    gradient.addColorStop(0.35, 'rgba(255,120,120,0.9)');
-    gradient.addColorStop(1, 'rgba(255,0,0,0)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 64, 64);
+    for (const cx of [34, 94]) {
+      const gradient = ctx.createRadialGradient(cx, 32, 1, cx, 32, 17);
+      gradient.addColorStop(0, 'rgba(255,235,220,1)');
+      gradient.addColorStop(0.3, 'rgba(255,90,70,0.95)');
+      gradient.addColorStop(0.65, 'rgba(220,40,30,0.45)');
+      gradient.addColorStop(1, 'rgba(200,20,20,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 128, 64);
+    }
   }
-  redGlowTexture = new THREE.CanvasTexture(canvas);
-  return redGlowTexture;
+  nightEyePairTexture = new THREE.CanvasTexture(canvas);
+  return nightEyePairTexture;
 };
 
 interface VillagerAgent {
@@ -696,7 +707,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const clayGroupRef = useRef<THREE.Group | null>(null);
   const wheatGroupRef = useRef<THREE.Group | null>(null);
   const nightEyesRef = useRef<
-    { group: THREE.Group; material: THREE.SpriteMaterial; sprites: THREE.Sprite[] }[]
+    { group: THREE.Group; material: THREE.SpriteMaterial; sprite: THREE.Sprite }[]
   >([]);
   const lastChatRef = useRef(-1000);
   // Postos de trabalho construídos: só existem quando o ofício desbloqueia.
@@ -713,7 +724,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const ambientLightRef = useRef<THREE.AmbientLight | null>(null);
   const dirLightRef = useRef<THREE.DirectionalLight | null>(null);
   const groundMatRef = useRef<THREE.MeshToonMaterial | null>(null);
-  const starsPointsRef = useRef<THREE.Points | null>(null);
   const moonMeshRef = useRef<THREE.Mesh | null>(null);
   const currentSkyColorRef = useRef<THREE.Color>(new THREE.Color(0xdce7eb));
   const currentFogColorRef = useRef<THREE.Color>(new THREE.Color(0xdce7eb));
@@ -829,6 +839,15 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     dirLight.shadow.camera.right = 20;
     dirLight.shadow.camera.top = 20;
     dirLight.shadow.camera.bottom = -20;
+    // Sem bias, o terreno ondulado gera faixas de acne de sombra;
+    // o normalBias afasta a consulta ao longo da normal e limpa as
+    // faixas sem descolar a sombra dos objetos nesta escala.
+    // A força da sombra cai à noite no loop (getDirectionalShadowIntensity):
+    // a lua não pode desenhar faixas retas pela clareira — à noite
+    // quem manda é a fogueira.
+    dirLight.shadow.bias = -0.0004;
+    dirLight.shadow.normalBias = 0.12;
+    dirLight.shadow.radius = 3;
     scene.add(dirLight);
     dirLightRef.current = dirLight;
 
@@ -921,40 +940,19 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     scene.add(moveRing);
     moveRingRef.current = moveRing;
 
-    // Night Celestial Features: Stars dome and Glowing Moon
-    const starCount = 380;
-    const starGeometry = new THREE.BufferGeometry();
-    const starPositions = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      const radius = 36 + Math.random() * 14;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(Math.random() * 0.8 + 0.15); // upper sky hemisphere
-      starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-      starPositions[i * 3 + 1] = radius * Math.cos(phi);
-      starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
-    }
-    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const starMaterial = new THREE.PointsMaterial({
-      // Branco quente de pergaminho, não branco frio de tela.
-      color: 0xf5e6c8,
-      size: 0.9,
-      transparent: true,
-      opacity: 0,
-      sizeAttenuation: true,
-      depthWrite: false,
-    });
-    const stars = new THREE.Points(starGeometry, starMaterial);
-    stars.name = 'night_stars';
-    stars.raycast = () => {};
-    scene.add(stars);
-    starsPointsRef.current = stars;
-
-    // Stylized glowing Moon in night sky — lua creme quente, não azul
+    // Sem cúpula de estrelas: a câmera isométrica olha de cima
+    // (phi até ~69° da vertical, FOV 45°) e o céu não entra no
+    // enquadramento em posição normal — a mata da borda tapa o
+    // filete de horizonte. O clima visível mora na clareira:
+    // poeira/pólen de dia, vaga-lumes e olhos vermelhos à noite.
+    // A lua fica: no nascer/pôr dela, baixa, pode aparecer entre
+    // as árvores quando a câmera baixa ao máximo.
     const moonGeo = new THREE.SphereGeometry(1.6, 16, 16);
     const moonMat = new THREE.MeshBasicMaterial({
       color: 0xf5e6c8,
       transparent: true,
       opacity: 0,
+      fog: false,
     });
     const moon = new THREE.Mesh(moonGeo, moonMat);
     moon.position.set(-22, 28, -20);
@@ -1110,38 +1108,39 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // Olhos na escuridão (Fase 4): pares de olhos vermelhos na mata.
     // Começam invisíveis; o loop de animação mostra um par novo a cada
     // 30 minutos de jogo a partir das 19:00.
-    const eyeTexture = getRedGlowTexture();
+    const eyeTexture = getNightEyePairTexture();
     nightEyesRef.current = NIGHT_EYE_POSITIONS.map((p, i) => {
       const pair = new THREE.Group();
-      const y = getTerrainHeight(p.x, p.z) + 1.3;
+      const y = getTerrainHeight(p.x, p.z) + 1.5;
       pair.position.set(p.x, y, p.z);
       pair.visible = false;
       const material = new THREE.SpriteMaterial({
         map: eyeTexture,
-        color: 0xef4444,
         transparent: true,
         opacity: 0.9,
         depthWrite: false,
+        // Sem névoa: a névoa noturna lavava o par até virar borrão.
+        // A oclusão por árvores continua (depthTest ligado).
+        fog: false,
       });
-      const leftEye = new THREE.Sprite(material);
-      leftEye.scale.set(0.55, 0.55, 1);
-      leftEye.position.set(-0.28, 0, 0);
-      const rightEye = new THREE.Sprite(material);
-      rightEye.scale.set(0.55, 0.55, 1);
-      rightEye.position.set(0.28, 0, 0);
-      pair.add(leftEye);
-      pair.add(rightEye);
+      const sprite = new THREE.Sprite(material);
+      sprite.scale.set(1.15, 0.55, 1);
+      sprite.raycast = () => {};
+      pair.add(sprite);
       pair.name = `night-eyes-${i}`;
       scene.add(pair);
-      return { group: pair, material, sprites: [leftEye, rightEye] };
+      return { group: pair, material, sprite };
     });
 
-    // Vida no cenário (atmosfera): vaga-lumes no anel de vegetação e
-    // balanço leve das copas — mata da borda e bosque do lenhador.
+    // Vida no cenário (atmosfera): vaga-lumes no anel de vegetação,
+    // poeira/pólen na luz do dia dentro da clareira e balanço leve
+    // das copas — mata da borda e bosque do lenhador.
     // O mato rasteiro não balança: arbusto é clicável e alvo de
     // coleta, não pode se mexer debaixo do toque.
     const fireflies = createFireflies(getTerrainHeight);
     scene.add(fireflies.points);
+    const dustMotes = createDustMotes(getTerrainHeight);
+    scene.add(dustMotes.points);
     const swayTrees = collectSwayTrees([
       ...borderForest.children,
       ...forestGroup.children,
@@ -1166,9 +1165,11 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // Animation Loop
     let animId: number;
     let clock = new THREE.Clock();
-    // Cores de rascunho do clima, reutilizadas todo frame (sem alocação).
+    // Cores e vetor de rascunho do clima, reutilizados todo frame
+    // (sem alocação por frame).
     const tintColor = new THREE.Color();
     const targetColor = new THREE.Color();
+    const celestialScratch = new THREE.Vector3();
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
@@ -1248,26 +1249,31 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
           // Calculate continuous sun/moon position in the sky based on gameHour
           const h = ((gameStateRef.current.gameHour ?? 6.0) % 24 + 24) % 24;
-          let celestialPos = targetPreset.sunPos;
           if (h >= 5.5 && h < 19.5) {
             // Daytime sun arc: rises in east, reaches peak at noon (12:00), sets in west
             const sunProgress = (h - 5.5) / 14.0;
             const sunAngle = sunProgress * Math.PI;
-            const sunX = -Math.cos(sunAngle) * 26;
-            const sunY = Math.max(3, Math.sin(sunAngle) * 28);
-            const sunZ = 12 - sunProgress * 6;
-            celestialPos = new THREE.Vector3(sunX, sunY, sunZ);
+            celestialScratch.set(
+              -Math.cos(sunAngle) * 26,
+              Math.max(3, Math.sin(sunAngle) * 28),
+              12 - sunProgress * 6
+            );
           } else {
             // Nighttime moon arc
             const nightH = h >= 19.5 ? h - 19.5 : h + 4.5;
             const moonProgress = nightH / 10.0;
             const moonAngle = moonProgress * Math.PI;
-            const moonX = -Math.cos(moonAngle) * 24;
-            const moonY = Math.max(4, Math.sin(moonAngle) * 26);
-            const moonZ = -14;
-            celestialPos = new THREE.Vector3(moonX, moonY, moonZ);
+            celestialScratch.set(
+              -Math.cos(moonAngle) * 24,
+              Math.max(4, Math.sin(moonAngle) * 26),
+              -14
+            );
           }
-          dirLightRef.current.position.lerp(celestialPos, 0.03);
+          dirLightRef.current.position.lerp(celestialScratch, 0.03);
+          // Sombra direcional plena de dia, véu à noite: a lua não
+          // desenha faixas retas pela clareira; a fogueira manda.
+          dirLightRef.current.shadow.intensity =
+            getDirectionalShadowIntensity(hour);
         }
 
         // Lerp Ground plane tint (com a tinta da estação por cima)
@@ -1276,20 +1282,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             .copy(targetPreset.groundColor)
             .lerp(tintColor, tintStrength);
           groundMatRef.current.color.lerp(targetColor, 0.04);
-        }
-
-        // Estrelas: opacidade contínua com a escuridão (fade longo no
-        // entardecer) e cintilação discreta no tamanho.
-        if (starsPointsRef.current) {
-          starsPointsRef.current.rotation.y = time * 0.003;
-          const starsMat = starsPointsRef.current.material as THREE.PointsMaterial;
-          starsMat.opacity = THREE.MathUtils.lerp(
-            starsMat.opacity,
-            getStarsOpacity(hour),
-            0.04
-          );
-          starsMat.size = 0.85 + 0.15 * Math.sin(time * 1.7);
-          starsPointsRef.current.visible = starsMat.opacity > 0.01;
         }
 
         // Moon smooth fade in/out and celestial arc
@@ -1335,8 +1327,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           }
         }
 
-        // Vaga-lumes e balanço das copas.
+        // Vaga-lumes, poeira do dia e balanço das copas.
         fireflies.update(time, hour);
+        dustMotes.update(time, hour);
         updateSwayTrees(swayTrees, time);
       }
 
@@ -1350,11 +1343,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         pair.group.visible = visible;
         if (visible) {
           pair.material.opacity =
-            0.65 + 0.3 * Math.sin(time * 1.4 + i * 1.7);
+            0.72 + 0.28 * Math.sin(time * 1.4 + i * 1.7);
           const openness = getNightEyeOpenness(time, i);
-          pair.sprites.forEach((sprite) => {
-            sprite.scale.y = 0.55 * openness;
-          });
+          pair.sprite.scale.y = 0.55 * openness;
         }
       });
 
