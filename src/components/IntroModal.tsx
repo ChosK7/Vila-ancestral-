@@ -12,7 +12,7 @@ export const IntroModal: React.FC<IntroModalProps> = ({ isOpen, onClose }) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-full max-w-lg bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl overflow-hidden p-6 space-y-4">
+      <div className="va-panel va-modal-card relative w-full max-w-lg max-h-[92dvh] overflow-y-auto p-6 space-y-4">
         <div className="w-14 h-14 rounded-3xl bg-[#E5B84B] border-3 border-[#33261D] mx-auto flex items-center justify-center shadow-md">
           <BookOpen size={28} className="text-[#33261D]" />
         </div>
@@ -36,7 +36,7 @@ export const IntroModal: React.FC<IntroModalProps> = ({ isOpen, onClose }) => {
 
         <button
           onClick={onClose}
-          className="w-full px-6 py-3 rounded-xl border-2 border-[#33261D] bg-[#E5B84B] font-bold text-sm text-[#2C241E] hover:bg-[#D9A036] shadow-sm flex items-center justify-center gap-1.5"
+          className="va-btn va-btn-primary min-h-12 w-full px-6 text-sm"
         >
           <span>Começar a jornada</span>
           <ArrowRight size={16} />

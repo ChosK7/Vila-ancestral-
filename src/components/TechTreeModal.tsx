@@ -37,13 +37,13 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-[94vw] max-w-md h-full bg-[#FAF3E7] border-l-4 border-[#33261D] shadow-2xl overflow-hidden flex flex-col animate-in slide-in-from-right">
+      <div className="relative flex h-dvh w-[94vw] max-w-md flex-col overflow-hidden border-l-4 border-[#33261D] bg-[#FAF3E7] shadow-2xl animate-in slide-in-from-right">
         {/* Header */}
         <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-4 py-3 flex flex-wrap items-center gap-2">
           {onBack && (
             <button
               onClick={onBack}
-              className="flex items-center gap-0.5 px-2 py-1 rounded-lg border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-[#EFE4CE] text-xs font-bold text-stone-800 transition-colors cursor-pointer"
+              className="va-btn !min-h-9 px-2.5 py-1 text-xs"
             >
               <ChevronLeft size={14} /> Menu
             </button>
@@ -73,7 +73,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-stone-200 text-stone-800 transition-colors shrink-0"
+            className="va-btn !min-h-9 shrink-0 !px-2 py-1"
           >
             <X size={18} />
           </button>
@@ -184,11 +184,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                                 onResearchTech(tech.id);
                               }}
                               disabled={!affordable}
-                              className={`px-3 py-1.5 rounded-lg border-2 text-xs font-bold flex items-center gap-1 transition-all ${
-                                affordable
-                                  ? 'bg-[#E5B84B] border-[#33261D] text-[#2C241E] hover:bg-[#D9A036] hover:scale-105 cursor-pointer shadow-xs'
-                                  : 'bg-stone-200 border-stone-300 text-stone-400 cursor-not-allowed'
-                              }`}
+                              className={`va-btn min-h-11 px-3.5 text-xs ${affordable ? 'va-btn-primary' : ''}`}
                             >
                               <span>Descobrir</span>
                               <ChevronRight size={14} />
@@ -217,7 +213,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
           </span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-bold text-stone-900 hover:bg-stone-100"
+            className="va-btn min-h-11 px-4 text-xs"
           >
             Fechar
           </button>

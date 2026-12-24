@@ -19,12 +19,12 @@ export const StoryModal: React.FC<StoryModalProps> = ({ isOpen, onClose, onBack,
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-[94vw] max-w-md h-full bg-[#FAF3E7] border-l-4 border-[#33261D] shadow-2xl overflow-hidden flex flex-col animate-in slide-in-from-right">
+      <div className="relative flex h-dvh w-[94vw] max-w-md flex-col overflow-hidden border-l-4 border-[#33261D] bg-[#FAF3E7] shadow-2xl animate-in slide-in-from-right">
         <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-4 py-3 flex flex-wrap items-center gap-2">
           {onBack && (
             <button
               onClick={onBack}
-              className="flex items-center gap-0.5 px-2 py-1 rounded-lg border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-[#EFE4CE] text-xs font-bold text-stone-800 transition-colors cursor-pointer"
+              className="va-btn !min-h-9 px-2.5 py-1 text-xs"
             >
               <ChevronLeft size={14} /> Menu
             </button>
@@ -44,7 +44,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({ isOpen, onClose, onBack,
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] text-stone-700 hover:bg-stone-100 shrink-0"
+            className="va-btn !min-h-9 shrink-0 !px-2 py-1"
             aria-label="Fechar história"
           >
             <X size={18} />

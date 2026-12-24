@@ -65,10 +65,10 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
         </div>
 
         {/* Filter categories */}
-        <div className="flex items-center gap-1 bg-[#F5EAD9] p-1 rounded-xl border border-[#33261D]/30 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#33261D]/30 bg-[#F5EAD9] p-1 text-xs font-bold">
           <button
             onClick={() => setActiveCategory('all')}
-            className={`px-2.5 py-1 rounded-lg transition-colors ${
+            className={`min-h-10 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
               activeCategory === 'all' ? 'bg-[#33261D] text-white' : 'text-stone-700 hover:text-stone-950'
             }`}
           >
@@ -76,7 +76,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
           </button>
           <button
             onClick={() => setActiveCategory('housing')}
-            className={`px-2.5 py-1 rounded-lg transition-colors ${
+            className={`min-h-10 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
               activeCategory === 'housing' ? 'bg-[#33261D] text-white' : 'text-stone-700 hover:text-stone-950'
             }`}
           >
@@ -84,7 +84,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
           </button>
           <button
             onClick={() => setActiveCategory('production')}
-            className={`px-2.5 py-1 rounded-lg transition-colors ${
+            className={`min-h-10 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
               activeCategory === 'production' ? 'bg-[#33261D] text-white' : 'text-stone-700 hover:text-stone-950'
             }`}
           >
@@ -92,7 +92,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
           </button>
           <button
             onClick={() => setActiveCategory('defense')}
-            className={`px-2.5 py-1 rounded-lg transition-colors ${
+            className={`min-h-10 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
               activeCategory === 'defense' ? 'bg-[#33261D] text-white' : 'text-stone-700 hover:text-stone-950'
             }`}
           >
@@ -100,7 +100,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
           </button>
           <button
             onClick={() => setActiveCategory('wonder')}
-            className={`px-2.5 py-1 rounded-lg transition-colors ${
+            className={`min-h-10 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
               activeCategory === 'wonder' ? 'bg-[#33261D] text-white' : 'text-stone-700 hover:text-stone-950'
             }`}
           >
@@ -192,7 +192,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
                   )}
                   {building.cost.stone && (
                     <span className={resources.stone >= building.cost.stone ? 'text-stone-800 font-bold' : 'text-[#A84A32] font-bold'}>
-                      𫭢 {building.cost.stone}
+                      🪨 {building.cost.stone}
                     </span>
                   )}
                   {building.cost.clay && (
@@ -215,13 +215,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
                       onStartConstruction(building.id);
                     }}
                     disabled={!affordable || inProgress}
-                    className={`w-full py-1.5 px-3 rounded-lg border-2 font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs ${
-                      inProgress
-                        ? 'bg-amber-100 border-[#D4A843] text-amber-800 cursor-wait'
-                        : affordable
-                        ? 'bg-[#E5B84B] border-[#33261D] text-[#2C241E] hover:bg-[#D9A036] hover:scale-[1.01] cursor-pointer'
-                        : 'bg-stone-200 border-stone-300 text-stone-400 cursor-not-allowed'
-                    }`}
+                    className={`va-btn min-h-11 w-full px-3 text-xs ${inProgress ? 'cursor-wait' : affordable ? 'va-btn-primary' : ''}`}
                   >
                     <Hammer size={14} />
                     <span>

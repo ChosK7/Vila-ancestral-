@@ -14,7 +14,7 @@ export const TurnReportModal: React.FC<TurnReportModalProps> = ({ report, onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-full max-w-lg bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="va-panel va-modal-card relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto">
         {/* Banner Header */}
         <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">

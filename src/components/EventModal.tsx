@@ -18,7 +18,7 @@ export const EventModal: React.FC<EventModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-full max-w-lg bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="va-panel va-modal-card relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto">
         {/* Banner Header */}
         <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -56,10 +56,10 @@ export const EventModal: React.FC<EventModalProps> = ({
               <button
                 key={idx}
                 onClick={() => {
-                  audio.playWood();
+                  audio.playConfirm();
                   onResolveOption(idx);
                 }}
-                className="w-full text-left p-3.5 rounded-xl border-2 border-[#33261D]/40 bg-[#FFFDF9] hover:bg-[#FDF6E8] hover:border-[#33261D] hover:scale-[1.01] transition-all flex flex-col gap-1 cursor-pointer shadow-xs group"
+                className="group flex min-h-14 w-full cursor-pointer flex-col gap-1 rounded-xl border-2 border-[#33261D]/40 bg-[#FFFDF9] p-3.5 text-left shadow-[0_3px_0_rgba(51,38,29,0.55)] transition-all hover:-translate-y-0.5 hover:border-[#33261D] hover:bg-[#FDF6E8] active:translate-y-0.5 active:shadow-[0_1px_0_rgba(51,38,29,0.55)]"
               >
                 <div className="flex items-center justify-between font-bold text-xs text-stone-900 group-hover:text-amber-900">
                   <span className="font-hand text-base">{option.text}</span>

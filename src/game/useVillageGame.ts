@@ -41,6 +41,11 @@ import { clearSavedGame, loadGameState, saveGameState } from './SaveSystem';
 export interface UseVillageGameOptions {
   isDecisionModalOpen: boolean;
   onResetUi: () => void;
+  /** Feedback visual de coleta (número flutuante no HUD). */
+  onResourceGathered?: (
+    resource: 'food' | 'wood' | 'stone' | 'clay',
+    amount: number
+  ) => void;
 }
 
 /**
@@ -52,6 +57,7 @@ export interface UseVillageGameOptions {
 export function useVillageGame({
   isDecisionModalOpen,
   onResetUi,
+  onResourceGathered,
 }: UseVillageGameOptions) {
   const [gameState, setGameState] = useState<GameState>(() => loadGameState());
 
@@ -155,7 +161,7 @@ export function useVillageGame({
 
   // Distribute idle villagers immediately to greatest need
   const handleAutoAssignNow = () => {
-    audio.playWood();
+    audio.playUiClick();
     setGameState((prev) => applyAutoAssignIdle(prev, rates));
   };
 
@@ -457,7 +463,7 @@ export function useVillageGame({
   const handleLightCampfire = () => {
     if (gameState.campfireLit) return;
     if (!canLightCampfire(gameState.resources.wood)) return;
-    audio.playWood();
+    audio.playCampfireLit();
     setGameState((prev) => ({
       ...prev,
       resources: {
@@ -477,12 +483,13 @@ export function useVillageGame({
   // nível) e é descontado uma única vez por noite.
   const handleAccelerateNight = () => {
     if (!canAccelerateNight(gameState)) return;
-    audio.playWood();
+    audio.playConfirm();
     setGameState((prev) => activateNightAcceleration(prev));
   };
 
   // Real-time small deposit from 3D villager carrying goods to storehouse
   const handleVillagerGathers = (resource: 'food' | 'wood' | 'stone' | 'clay', amount: number) => {
+    onResourceGathered?.(resource, amount);
     setGameState((prev) => ({
       ...prev,
       resources: depositGatheredResource(prev.resources, prev.maxStorage, resource, amount),

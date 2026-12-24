@@ -1,8 +1,26 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GameState } from '../types/game';
 import { ChevronDown, ChevronUp, Shield, Users, AlertTriangle, Heart } from 'lucide-react';
 import { audio } from '../utils/audio';
 import { calculateDefense } from '../game/ResourceSystem';
+
+/** Contador que pulsa quando o valor muda — retorno imediato da coleta. */
+const ResourceCount: React.FC<{ value: number }> = ({ value }) => {
+  const [pulsing, setPulsing] = useState(false);
+  const previous = useRef(value);
+  useEffect(() => {
+    if (previous.current === value) return;
+    previous.current = value;
+    setPulsing(true);
+    const t = window.setTimeout(() => setPulsing(false), 450);
+    return () => window.clearTimeout(t);
+  }, [value]);
+  return (
+    <strong className={`font-mono inline-block ${pulsing ? 'va-resource-pulse text-[#8F4F32]' : ''}`}>
+      {value}
+    </strong>
+  );
+};
 
 interface ExpandableResourceBarProps {
   gameState: GameState;
@@ -51,10 +69,10 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
       {/* Compact Trigger Button (Shown in the top header) */}
       <button
         onClick={() => {
-          audio.playWood();
+          audio.playUiClick();
           onToggleExpand();
         }}
-        className={`flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-xs cursor-pointer ${
+        className={`flex min-h-11 items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-[0_3px_0_rgba(51,38,29,0.9)] active:translate-y-0.5 active:shadow-[0_1px_0_rgba(51,38,29,0.9)] cursor-pointer ${
           isExpanded
             ? 'bg-[#33261D] text-[#FFFBF5]'
             : 'bg-[#FFFDF9]/95 text-stone-900 hover:bg-[#F5EAD9]'
@@ -63,12 +81,12 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
       >
         <span className="flex items-center gap-1">
           <span>🌾</span>
-          <strong className="font-mono">{Math.floor(resources.food)}</strong>
+          <ResourceCount value={Math.floor(resources.food)} />
         </span>
         <span className={isExpanded ? 'text-[#C9A227]' : 'text-stone-300'}>·</span>
         <span className="flex items-center gap-1">
           <span>🪵</span>
-          <strong className="font-mono">{Math.floor(resources.wood)}</strong>
+          <ResourceCount value={Math.floor(resources.wood)} />
         </span>
         {/* No celular a barra mostra só comida e madeira — pedra e
             aldeões/capacidade ficam no painel expandido. Sem isso o
@@ -77,14 +95,14 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           <span className={isExpanded ? 'text-[#C9A227]' : 'text-stone-300'}>·</span>
           <span className="flex items-center gap-1">
             <span>🪨</span>
-            <strong className="font-mono">{Math.floor(resources.stone)}</strong>
+            <ResourceCount value={Math.floor(resources.stone)} />
           </span>
         </span>
         <span className="hidden sm:flex items-center gap-1.5">
           <span className={isExpanded ? 'text-[#C9A227]' : 'text-stone-300'}>·</span>
           <span className="flex items-center gap-1">
             <Users size={12} className={isExpanded ? 'text-[#E5B84B]' : 'text-amber-800'} />
-            <strong className="font-mono">{villagers.length}/{housingCap}</strong>
+            <ResourceCount value={villagers.length} /><span className="font-mono">/{housingCap}</span>
           </span>
         </span>
 
@@ -99,7 +117,7 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
 
       {/* Expanded Floating Drawer (Drops right below the top line header) */}
       {isExpanded && (
-        <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 w-[92vw] max-w-4xl bg-[#FDFBF7]/95 backdrop-blur-md border-3 border-[#33261D] rounded-2xl p-3 sm:p-4 shadow-2xl animate-in fade-in slide-in-from-top-2 pointer-events-auto">
+        <div className="va-panel absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 w-[94vw] max-w-4xl max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-3 sm:p-4 animate-in fade-in slide-in-from-top-2 pointer-events-auto">
           <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b-2 border-stone-200">
             <div className="flex items-center gap-2">
               <span className="text-lg">🏺</span>
@@ -115,7 +133,7 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
 
             <button
               onClick={onToggleExpand}
-              className="text-xs font-bold text-stone-500 hover:text-stone-900 px-2 py-1 rounded-lg hover:bg-stone-100 flex items-center gap-1 cursor-pointer"
+              className="va-btn !min-h-9 px-2.5 py-1 text-xs"
             >
               <span>Recolher</span>
               <ChevronUp size={14} />

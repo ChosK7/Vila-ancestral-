@@ -12,7 +12,13 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
   gameState,
   compact = false,
 }) => {
-  const { gameHour = 6.0, turn } = gameState;
+  const { gameHour = 6.0, turn, year, seasonIndex } = gameState;
+  const season = [
+    { icon: '🌱', name: 'Primavera' },
+    { icon: '☀️', name: 'Verão' },
+    { icon: '🍂', name: 'Outono' },
+    { icon: '❄️', name: 'Inverno' },
+  ][seasonIndex] ?? { icon: '🌱', name: 'Primavera' };
   const timeInfo = getCelestialTimeInfo(gameHour);
 
   if (compact) {
@@ -23,15 +29,24 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
             ? 'bg-gradient-to-r from-[#FFFBF0] to-[#FEF3C7] text-[#2C241E]'
             : 'bg-gradient-to-r from-[#4A3828] to-[#5C4630] text-[#FFF3D6] border-[#C9A227]'
         }`}
-        title={`Ciclo de Tempo: ${timeInfo.celestialName} (${timeInfo.timeFormatted}) · ${timeInfo.routineTitle} - ${timeInfo.routineDescription}`}
+        title={`${season.name} · Ano ${year} · Dia ${turn} — ${timeInfo.celestialName} (${timeInfo.timeFormatted}) · ${timeInfo.routineTitle}`}
       >
         <span className="text-base leading-none">{timeInfo.icon}</span>
-        <span
-          className={`font-mono font-black text-xs tracking-tight ${
-            timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#FFF3D6]'
-          }`}
-        >
-          {timeInfo.timeFormatted}
+        <span className="flex flex-col leading-none">
+          <span
+            className={`font-mono font-black text-xs tracking-tight ${
+              timeInfo.isDay ? 'text-[#2C241E]' : 'text-[#FFF3D6]'
+            }`}
+          >
+            {timeInfo.timeFormatted}
+          </span>
+          <span
+            className={`mt-0.5 text-[8px] font-black uppercase tracking-wide ${
+              timeInfo.isDay ? 'text-amber-800/80' : 'text-[#F0D9A8]'
+            }`}
+          >
+            {season.icon} Dia {turn}
+          </span>
         </span>
       </div>
     );
@@ -83,7 +98,7 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
                 timeInfo.isDay ? 'text-amber-800/80' : 'text-[#F0D9A8]'
               }`}
             >
-              · {timeInfo.celestialName}
+              · {season.icon} {season.name} · Ano {year}
             </span>
           </div>
 

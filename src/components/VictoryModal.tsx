@@ -38,7 +38,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in zoom-in-95">
-      <div className="relative w-full max-w-lg bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl overflow-hidden text-center p-6 space-y-5">
+      <div className="va-panel va-modal-card relative max-h-[92dvh] w-full max-w-lg overflow-y-auto p-6 text-center space-y-5">
         <div className="w-16 h-16 rounded-3xl bg-[#E5B84B] border-3 border-[#33261D] mx-auto flex items-center justify-center shadow-md">
           <Trophy size={32} className="text-[#33261D]" />
         </div>

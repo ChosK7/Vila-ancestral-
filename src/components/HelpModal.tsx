@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, BookOpen, Users, Shield, Sparkles, ChevronLeft } from 'lucide-react';
+import { X, Flame, Users, Shield, Sparkles, ChevronLeft, MousePointerClick } from 'lucide-react';
 
 interface HelpModalProps {
   isOpen: boolean;
@@ -7,31 +7,44 @@ interface HelpModalProps {
   onBack?: () => void;
 }
 
+/**
+ * Como Jogar na voz do mundo: sussurros ao redor da fogueira, não
+ * manual de software. Serve tanto à tela de título quanto ao menu
+ * dentro do jogo.
+ */
 export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, onBack }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-in fade-in">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs animate-in fade-in">
       <div className="relative w-[94vw] max-w-md h-full bg-[#FAF3E7] border-l-4 border-[#33261D] shadow-2xl overflow-hidden flex flex-col animate-in slide-in-from-right">
         {/* Header */}
         <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-4 py-3 flex flex-wrap items-center gap-2">
           {onBack && (
             <button
               onClick={onBack}
-              className="flex items-center gap-0.5 px-2 py-1 rounded-lg border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-[#EFE4CE] text-xs font-bold text-stone-800 transition-colors cursor-pointer"
+              className="va-btn !min-h-9 px-2.5 py-1 text-xs"
             >
               <ChevronLeft size={14} /> Menu
             </button>
           )}
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <BookOpen className="text-stone-800 shrink-0" size={22} />
-            <h3 className="font-display font-extrabold text-lg text-[#2B241E]">
-              Guia da Vila Ancestral
-            </h3>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#33261D] bg-[#E5B84B]">
+              <Flame className="text-[#8F4F32]" size={19} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display font-extrabold text-lg leading-tight text-[#2B241E]">
+                Como Jogar
+              </h3>
+              <p className="text-[11px] font-bold leading-tight text-stone-600">
+                Sussurros ao redor da fogueira
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-stone-200 shrink-0"
+            className="va-btn !min-h-9 !px-2 py-1"
+            aria-label="Fechar ajuda"
           >
             <X size={18} />
           </button>
@@ -39,74 +52,91 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, onBack })
 
         {/* Content */}
         <div className="p-4 overflow-y-auto space-y-4 text-xs text-stone-700 leading-relaxed font-normal flex-1">
-          <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
-            <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
-              🌾 1. O Ciclo dos Turnos e a Alimentação
+          <div className="va-panel p-3.5 space-y-2">
+            <h4 className="font-display font-bold text-sm text-stone-900 flex items-center gap-1.5">
+              🔥 1. A primeira noite
             </h4>
             <p>
-              O jogo é dividido em turnos sazonais (Primavera, Verão, Outono, Inverno). A cada turno que você avança:
+              Enki e Inanna acordam às <strong>15:00</strong> numa clareira que não
+              reconhecem. Eles recolhem sozinhos as pilhas de madeira ao redor —
+              toque numa pilha para <strong>priorizar</strong> aquela coleta, ou num
+              arbusto para mandar <strong>limpar a área</strong>.
             </p>
+            <p>
+              Com <strong>6 madeiras</strong>, acenda a fogueira antes das{' '}
+              <strong>21:30</strong>. Sem o fogo, as trevas da primeira noite os
+              tragam — e não são lobos.
+            </p>
+          </div>
+
+          <div className="va-panel p-3.5 space-y-2">
+            <h4 className="font-display font-bold text-sm text-stone-900 flex items-center gap-1.5">
+              🌾 2. O dia, as refeições e as estações
+            </h4>
             <ul className="list-disc list-inside space-y-1 pl-1">
-              <li>Cada aldeão ativo consome <strong>1 unidade de Trigo</strong>. Se a comida acabar, a moral despenca e há perigo de fome!</li>
-              <li>Designar mais agricultores garante excedentes para sustentar novos trabalhadores.</li>
-              <li>Um dia de jogo dura <strong>3 minutos reais</strong>. À noite, o botão <em>"Manter a fogueira alta"</em> acelera o relógio 3x até amanhecer, custando madeiras conforme o nível da vila (2 no nível 1, +1 por nível).</li>
+              <li>Um dia de jogo dura <strong>3 minutos reais</strong>; as estações têm 20 dias.</li>
+              <li>Os aldeões comem de manhã, ao meio-dia e ao entardecer. Sem trigo, a fome cobra em vida e moral.</li>
+              <li>À noite, <em>“Manter a fogueira alta”</em> acelera o relógio 3x até amanhecer, custando madeiras conforme o nível da vila.</li>
+              <li>No inverno a colheita cai: estoque de trigo antes do frio é sobrevivência, não luxo.</li>
             </ul>
           </div>
 
-          <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
-            <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
-              <Users size={16} className="text-amber-800" /> 2. Recrutamento e Moradias
+          <div className="va-panel p-3.5 space-y-2">
+            <h4 className="font-display font-bold text-sm text-stone-900 flex items-center gap-1.5">
+              <Users size={16} className="text-amber-800" /> 3. Ofícios e novos aldeões
             </h4>
             <p>
-              Você começa com <strong>apenas 2 aldeões</strong>. Para recrutar novos braços para a colheita e obras:
+              Em <strong>Designar Tarefas</strong>, ponha cada par de mãos onde a vila
+              mais precisa: trigo, madeira, pedra e, com o tempo, argila, saber,
+              obras e guarda. Aldeões livres podem ser alocados sozinhos na maior
+              necessidade.
             </p>
+            <p>
+              Construa <strong>cabanas</strong> para haver onde dormir e acolha um
+              viajante por <strong>15 de trigo</strong>. Sem teto, ninguém fica.
+            </p>
+          </div>
+
+          <div className="va-panel p-3.5 space-y-2">
+            <h4 className="font-display font-bold text-sm text-stone-900 flex items-center gap-1.5">
+              <Sparkles size={16} className="text-[#5A6B78]" /> 4. Saber, eras e o Zigurate
+            </h4>
+            <p>
+              Anciãos guardam o <strong>Saber Ancestral</strong> que desbloqueia
+              pesquisas: foices, moenda, alvenaria, poços, tábuas de argila, polias…
+              Cada era tem um objetivo na <strong>História</strong> da vila, e o
+              destino de todas é o mesmo: erguer o <strong>Grande Zigurate</strong>.
+            </p>
+          </div>
+
+          <div className="va-panel p-3.5 space-y-2">
+            <h4 className="font-display font-bold text-sm text-stone-900 flex items-center gap-1.5">
+              <Shield size={16} className="text-[#8F4F32]" /> 5. O que ronda no escuro
+            </h4>
+            <p>
+              Depois que escurece, pares de olhos observam da mata. A fogueira
+              acesa mantém o breu afastado; guardas e muralhas protegem o que a
+              vila juntou. Nunca deixe o fogo morrer.
+            </p>
+          </div>
+
+          <div className="va-panel p-3.5 space-y-2">
+            <h4 className="font-display font-bold text-sm text-stone-900 flex items-center gap-1.5">
+              <MousePointerClick size={16} className="text-amber-800" /> 6. Suas mãos na clareira
+            </h4>
             <ul className="list-disc list-inside space-y-1 pl-1">
-              <li>Construa <strong>Cabanas de Palha</strong> ou <strong>Casas Circulares de Pedra</strong> para aumentar a capacidade máxima de habitantes.</li>
-              <li>Use o botão <em>"Acolher Viajante"</em> (custa 15 de trigo) ou aguarde famílias nômades chegarem em eventos.</li>
+              <li><strong>Arraste</strong> para girar a vista; o botão <em>Girar / Mover mapa</em> troca o gesto de um dedo.</li>
+              <li><strong>Dois dedos</strong> dão zoom e deslocam o mapa.</li>
+              <li><strong>Toque num aldeão</strong> para ver vida, ofício e horário de trabalho.</li>
+              <li><strong>Segure uma instalação</strong> (campo, bosque, pedreira…) para reorganizar a vila; toque no solo para pousá-la.</li>
             </ul>
-          </div>
-
-          <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
-            <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
-              <Sparkles size={16} className="text-[#5A6B78]" /> 3. Árvore Tecnológica & Evolução das Eras
-            </h4>
-            <p>
-              Designe aldeões como <strong>Anciãos</strong> para acumular pontos de Saber. Com eles, você desbloqueia:
-            </p>
-            <ul className="list-disc list-inside space-y-1 pl-1">
-              <li><strong>Foices Curvas & Moagem:</strong> Aumentam a colheita e reduzem consumo.</li>
-              <li><strong>Alvenaria Circular & Poços:</strong> Permitem construções de pedra perenes.</li>
-              <li><strong>Tábuas de Argila & Divisão do Trabalho:</strong> Criam a Casa Longa e especializações formais.</li>
-              <li><strong>Polias & O Grande Zigurate:</strong> O ápice da civilização mesopotâmica antiga!</li>
-            </ul>
-          </div>
-
-          <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
-            <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
-              <Shield size={16} className="text-blue-700" /> 4. Defesa da Aldeia
-            </h4>
-            <p>
-              Lobos e saqueadores podem tentar pilhar seus celeiros. Mantenha <strong>Guardas</strong> com lanças e construa <strong>Muralhas de Pedra</strong> para garantir a segurança da comunidade.
-            </p>
-          </div>
-
-          <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
-            <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
-              🏗️ 5. Reorganizar a Vila
-            </h4>
-            <p>
-              <strong>Segure o dedo</strong> numa instalação (campo de trigo, bosque, pedreira, argila...) para entrar no modo mover com ela selecionada, e toque no solo para reposicioná-la. Toque em <strong>Concluir</strong> para sair do modo mover.
-            </p>
           </div>
         </div>
 
         {/* Footer */}
         <div className="bg-[#EFE4CE] border-t-2 border-[#33261D] px-4 py-3 flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-5 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#E5B84B] font-bold text-xs text-[#2C241E] hover:bg-[#D9A036]"
-          >
-            Entendido, vamos prosperar!
+          <button onClick={onClose} className="va-btn va-btn-primary px-5 text-xs">
+            Entendido — à fogueira!
           </button>
         </div>
       </div>
