@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, CheckCircle2, Circle, ScrollText, Trophy, X } from 'lucide-react';
+import { BookOpen, CheckCircle2, Circle, ScrollText, Trophy, X, ChevronLeft } from 'lucide-react';
 import { GameState } from '../types/game';
 import { INTRO_STORY } from '../data/story';
 import { getEraObjectiveStatus } from '../game/StorySystem';
@@ -7,42 +7,51 @@ import { getEraObjectiveStatus } from '../game/StorySystem';
 interface StoryModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onBack?: () => void;
   gameState: GameState;
 }
 
-export const StoryModal: React.FC<StoryModalProps> = ({ isOpen, onClose, gameState }) => {
+export const StoryModal: React.FC<StoryModalProps> = ({ isOpen, onClose, onBack, gameState }) => {
   if (!isOpen) return null;
 
   const objectives = getEraObjectiveStatus(gameState);
   const journal = [...(gameState.journal || [])].reverse();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-full max-w-2xl bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#E5B84B] border-2 border-[#33261D] flex items-center justify-center shadow-xs">
-              <BookOpen className="text-[#33261D]" size={22} />
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-in fade-in">
+      <div className="relative w-[94vw] max-w-md h-full bg-[#FAF3E7] border-l-4 border-[#33261D] shadow-2xl overflow-hidden flex flex-col animate-in slide-in-from-right">
+        <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-4 py-3 flex flex-wrap items-center gap-2">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="flex items-center gap-0.5 px-2 py-1 rounded-lg border-2 border-[#33261D] bg-[#FFFDF9] hover:bg-[#EFE4CE] text-xs font-bold text-stone-800 transition-colors cursor-pointer"
+            >
+              <ChevronLeft size={14} /> Menu
+            </button>
+          )}
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="w-9 h-9 rounded-2xl bg-[#E5B84B] border-2 border-[#33261D] flex items-center justify-center shadow-xs shrink-0">
+              <BookOpen className="text-[#33261D]" size={20} />
             </div>
-            <div>
-              <h2 className="font-display font-extrabold text-xl text-[#2B241E] leading-tight">
+            <div className="min-w-0">
+              <h2 className="font-display font-extrabold text-base text-[#2B241E] leading-tight">
                 História da Vila
               </h2>
-              <p className="text-xs text-stone-600 font-medium">
-                A jornada de Enki e Inanna, da primeira fogueira ao zigurate.
+              <p className="text-[11px] text-stone-600 font-medium leading-tight">
+                De Enki e Inanna, da primeira fogueira ao zigurate.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] text-stone-700 hover:bg-stone-100"
+            className="p-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] text-stone-700 hover:bg-stone-100 shrink-0"
             aria-label="Fechar história"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="overflow-y-auto px-6 py-5 space-y-6">
+        <div className="overflow-y-auto px-4 py-4 space-y-6 flex-1">
           <section>
             <h3 className="font-display font-extrabold text-sm text-[#2B241E] uppercase tracking-wide flex items-center gap-1.5">
               <ScrollText size={15} /> O começo

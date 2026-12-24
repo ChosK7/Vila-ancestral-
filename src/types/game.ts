@@ -138,6 +138,8 @@ export interface TurnReport {
 
 export interface GameState {
   playerName?: string;
+  // Nome da vila só pode ser alterado uma vez por save (Fase 3).
+  playerNameLocked?: boolean;
   autoAssignIdle?: boolean;
   gameHour: number; // 0.0 to 24.0 (continuous time of day)
   isTimePaused?: boolean;

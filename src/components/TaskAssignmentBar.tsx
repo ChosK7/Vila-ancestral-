@@ -82,6 +82,10 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
   // Active view inside the 60% window: 'tasks' | 'missions'
   const [activeTab, setActiveTab] = useState<'tasks' | 'missions'>('tasks');
 
+  // Detalhes da vila (vida, alimentação, fogueira) ficam recolhidos por
+  // padrão; só abrem sozinhos quando há um alerta (fome ou vida baixa).
+  const [showDetails, setShowDetails] = useState(false);
+
   // Counts per job
   const jobCounts: Record<JobType, number> = {
     idle: 0,
@@ -286,32 +290,61 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
             </div>
           </div>
 
-          {/* VITALITY, ALIMENTATION & RESOURCE CONSUMPTION SUMMARY */}
-          <div className="my-2.5 p-2 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-            {/* Health */}
-            <div className="flex items-center gap-1.5">
-              <Heart size={14} className={avgHealth < 50 ? 'text-red-500 animate-pulse' : 'text-rose-600'} />
-              <span className="font-semibold text-stone-700">Vida Média:</span>
-              <strong className="font-mono text-stone-900">{avgHealth}/100</strong>
-            </div>
-
-            {/* Alimentation / Food Consumption */}
-            <div className="flex items-center gap-1.5">
-              <Wheat size={14} className="text-amber-700" />
-              <span className="font-semibold text-stone-700">Alimentação:</span>
-              <strong className={`font-mono ${starvingCount > 0 ? 'text-red-600 font-black' : 'text-emerald-800'}`}>
-                {starvingCount > 0 ? `⚠️ ${starvingCount} com fome!` : 'Saciados'}
+          {/* VITALITY SUMMARY — recolhido por padrão; abre sozinho em alerta */}
+          {(starvingCount > 0 || avgHealth < 50) && (
+            <div className="my-2.5 p-2 rounded-xl bg-red-50 border-2 border-red-400 flex items-center gap-1.5 text-xs">
+              <Heart size={14} className="text-red-500 animate-pulse" />
+              <strong className="text-red-700">
+                {starvingCount > 0
+                  ? `⚠️ ${starvingCount} ${starvingCount === 1 ? 'aldeão com fome!' : 'aldeões com fome!'}`
+                  : `Vida média baixa: ${avgHealth}/100`}
               </strong>
-              <span className="text-[10px] text-stone-500">(-{rates.foodConsumed} 🌾/turno)</span>
+              <button
+                onClick={() => setShowDetails(!showDetails)}
+                className="ml-auto text-[11px] font-bold text-stone-600 underline cursor-pointer"
+              >
+                Detalhes
+              </button>
             </div>
+          )}
 
-            {/* Resource Consumption (Campfire wood) */}
-            <div className="flex items-center gap-1.5">
-              <Flame size={14} className="text-orange-600" />
-              <span className="font-semibold text-stone-700">Fogueira:</span>
-              <span className="text-[10px] font-mono text-stone-600">-{woodConsumedPerTurn} 🪵/turno</span>
+          {showDetails && (
+            <div className="my-2.5 p-2 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5">
+                <Heart size={14} className={avgHealth < 50 ? 'text-red-500 animate-pulse' : 'text-rose-600'} />
+                <span className="font-semibold text-stone-700">Vida Média:</span>
+                <strong className="font-mono text-stone-900">{avgHealth}/100</strong>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Wheat size={14} className="text-amber-700" />
+                <span className="font-semibold text-stone-700">Alimentação:</span>
+                <strong className={`font-mono ${starvingCount > 0 ? 'text-red-600 font-black' : 'text-emerald-800'}`}>
+                  {starvingCount > 0 ? `⚠️ ${starvingCount} com fome!` : 'Saciados'}
+                </strong>
+                <span className="text-[10px] text-stone-500">(-{rates.foodConsumed} 🌾/turno)</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Flame size={14} className="text-orange-600" />
+                <span className="font-semibold text-stone-700">Fogueira:</span>
+                <span className="text-[10px] font-mono text-stone-600">-{woodConsumedPerTurn} 🪵/turno</span>
+              </div>
+              <button
+                onClick={() => setShowDetails(false)}
+                className="text-[11px] font-bold text-stone-600 underline cursor-pointer"
+              >
+                Recolher
+              </button>
             </div>
-          </div>
+          )}
+
+          {starvingCount === 0 && avgHealth >= 50 && (
+            <button
+              onClick={() => setShowDetails(!showDetails)}
+              className="my-2 text-[11px] font-bold text-stone-500 hover:text-stone-800 underline cursor-pointer"
+            >
+              {showDetails ? 'Recolher detalhes da vila ▲' : 'Detalhes da vila (vida, alimentação, fogueira) ▼'}
+            </button>
+          )}
 
           {/* TAB 1: TASKS LIST */}
           {activeTab === 'tasks' && (
@@ -550,14 +583,11 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
             </div>
           )}
 
-          {/* Footer note */}
-          <div className="mt-3 pt-2 border-t border-stone-200 flex items-center justify-between text-[11px] text-stone-500">
-            <span>
-              💡 Janela de 60% da tela · Arraste a barra para rolar
-            </span>
+          {/* Footer */}
+          <div className="mt-3 pt-2 border-t border-stone-200 flex items-center justify-end">
             <button
               onClick={onToggle}
-              className="font-bold text-stone-700 hover:text-stone-900 underline cursor-pointer"
+              className="text-[11px] font-bold text-stone-700 hover:text-stone-900 underline cursor-pointer"
             >
               Recolher ▲
             </button>

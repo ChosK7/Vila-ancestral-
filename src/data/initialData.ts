@@ -741,6 +741,7 @@ export const RANDOM_EVENTS: GameEvent[] = [
 
 export const INITIAL_STATE: GameState = {
   playerName: 'Líder da Vila',
+  playerNameLocked: false,
   autoAssignIdle: true,
   gameHour: 5.6,
   isTimePaused: false,

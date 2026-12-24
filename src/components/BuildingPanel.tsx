@@ -49,7 +49,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
   return (
     <div className="bg-[#FFFDF9] border-3 border-[#33261D] rounded-2xl p-4 shadow-md flex flex-col gap-4">
       {/* Header & Tabs */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b-2 border-[#33261D]/15 pb-3">
+      <div className="flex flex-col items-start justify-between gap-3 border-b-2 border-[#33261D]/15 pb-3">
         <div>
           <div className="flex items-center gap-2">
             <h2 className="font-display font-extrabold text-lg text-[#2B241E]">
@@ -110,7 +110,7 @@ export const BuildingPanel: React.FC<BuildingPanelProps> = ({
       </div>
 
       {/* Buildings Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[380px] overflow-y-auto pr-1">
+      <div className="grid grid-cols-1 gap-3">
         {filteredBuildings.map((building) => {
           const unlocked = isUnlocked(building);
           const affordable = canAfford(building);

@@ -27,16 +27,16 @@ import {
 } from './environmentMeshes';
 import {
   Compass,
-  Eye,
   Maximize2,
   RotateCcw,
   User,
   ZoomIn,
   ZoomOut,
-  Move,
   Check,
+  X,
 } from 'lucide-react';
 import { decimalToTimeString, timeStringToDecimal } from '../game/ScheduleSystem';
+import { hasSeenHints, markHintsSeen } from '../utils/hints';
 
 interface ThreeVillageSceneProps {
   gameState: GameState;
@@ -47,16 +47,6 @@ interface ThreeVillageSceneProps {
 }
 
 export type TimeOfDay = 'day' | 'sunset' | 'night' | 'dawn';
-
-export const TIME_OF_DAY_INFO: Record<
-  TimeOfDay,
-  { name: string; icon: string; description: string }
-> = {
-  day: { name: 'Dia Pleno', icon: '☀️', description: 'Sol radiante e céu azul no vale fértil' },
-  sunset: { name: 'Pôr do Sol', icon: '🌇', description: 'Crepúsculo âmbar e sombras longas' },
-  night: { name: 'Noite Sombria', icon: '🌙', description: 'Tons azulados, céu estrelado e fogueira viva' },
-  dawn: { name: 'Alvorada', icon: '🌅', description: 'Primeiros raios de sol e orvalho matinal' },
-};
 
 interface LightingPreset {
   skyColor: THREE.Color;
@@ -103,16 +93,17 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingPreset> = {
     moonOpacity: 0.35,
   },
   night: {
-    // tons azulados e sombrios de noite
-    skyColor: new THREE.Color(0x0f172a),
-    fogColor: new THREE.Color(0x1e293b),
-    fogDensity: 0.028,
-    ambientColor: new THREE.Color(0x172554),
-    ambientIntensity: 0.32,
+    // Noite azulada, mas com luz mínima para a vila continuar visível
+    // (antes ficava quase preta no celular).
+    skyColor: new THREE.Color(0x1e293b),
+    fogColor: new THREE.Color(0x273449),
+    fogDensity: 0.022,
+    ambientColor: new THREE.Color(0x2c3a5e),
+    ambientIntensity: 0.55,
     sunColor: new THREE.Color(0x60a5fa), // luar azulado límpido
-    sunIntensity: 0.38,
+    sunIntensity: 0.6,
     sunPos: new THREE.Vector3(-18, 26, -18),
-    groundColor: new THREE.Color(0x55493d),
+    groundColor: new THREE.Color(0x6b5d4c),
     campfireLightIntensity: 3.8, // fogueira brilhando intensamente no escuro!
     starsOpacity: 0.92,
     moonOpacity: 1.0,
@@ -164,24 +155,47 @@ interface VillagerAgent {
 
 export const DEFAULT_FACILITY_CONFIGS: Record<
   string,
-  { name: string; icon: string; defaultX: number; defaultZ: number; description: string }
+  { name: string; icon: string; defaultX: number; defaultZ: number; description: string; radius: number }
 > = {
-  campfire: { name: 'Fogueira Central & Refeições', icon: '🔥', defaultX: 0, defaultZ: -0.8, description: 'Ponto de encontro onde os aldeões tomam café da manhã, almoçam, jantam e descansam.' },
-  wheat: { name: 'Campos de Trigo (Agricultor)', icon: '🌾', defaultX: -6.5, defaultZ: 4.0, description: 'Plantações douradas de trigo ceifadas pelos agricultores.' },
-  wood: { name: 'Bosque de Coníferas (Lenhador)', icon: '🪵', defaultX: -6.0, defaultZ: -5.5, description: 'Área florestal onde os lenhadores abatem toras de madeira.' },
-  stone: { name: 'Pedreira de Rochas (Pedreiro)', icon: '🪨', defaultX: 6.5, defaultZ: -4.5, description: 'Rochas calcárias e blocos extraídos pelos pedreiros.' },
-  clay: { name: 'Margem Fluvial (Oleiro)', icon: '🧱', defaultX: 7.0, defaultZ: 3.5, description: 'Depósitos de argila e oficinas dos oleiros.' },
-  buildersite: { name: 'Canteiro de Obras (Construtor)', icon: '🔨', defaultX: 3.0, defaultZ: 0, description: 'Andaimagens e obras ativas erguidas pelos construtores.' },
-  elderDesk: { name: 'Mesa de Estudos (Ancião)', icon: '📜', defaultX: -2.2, defaultZ: -2.8, description: 'Altar de pergaminhos e registros do ancião da aldeia.' },
-  guardPost: { name: 'Posto de Sentinela (Guarda)', icon: '🛡️', defaultX: 5.5, defaultZ: 5.0, description: 'Guarita de vigia e patrulha armada dos guardas.' },
-  shelter_1: { name: 'Moradia Inicial', icon: '🛖', defaultX: -2.8, defaultZ: -1.8, description: 'Primeira cabana ou casa de pedra dos aldeões pioneiros.' },
-  shelter_2: { name: 'Segunda Moradia', icon: '🛖', defaultX: -2.8, defaultZ: 1.8, description: 'Habitação para a expansão populacional.' },
-  shelter_3: { name: 'Terceira Moradia', icon: '🛖', defaultX: 2.8, defaultZ: -2.0, description: 'Alojamento comunitário adicional.' },
-  granary: { name: 'Celeiro de Grãos', icon: '🌾', defaultX: 0, defaultZ: 4.0, description: 'Estrutura elevada sobre estacas para estocagem de comida.' },
-  village_well: { name: 'Poço Comunitário', icon: '💧', defaultX: 0, defaultZ: -3.8, description: 'Poço de pedra que fornece água potável e irriga os campos.' },
-  longhouse: { name: 'Casa Comunitária Longa', icon: '🏛️', defaultX: 0, defaultZ: -1.0, description: 'Grande salão comunal da Idade do Bronze.' },
-  ziggurat: { name: 'O Grande Zigurate', icon: '👑', defaultX: 0, defaultZ: -14.0, description: 'Monumento monumental ancestral e triunfo da civilização.' },
+  campfire: { name: 'Fogueira Central & Refeições', icon: '🔥', defaultX: 0, defaultZ: -0.8, description: 'Ponto de encontro onde os aldeões tomam café da manhã, almoçam, jantam e descansam.', radius: 1.0 },
+  wheat: { name: 'Campos de Trigo (Agricultor)', icon: '🌾', defaultX: -6.5, defaultZ: 4.0, description: 'Plantações douradas de trigo ceifadas pelos agricultores.', radius: 2.8 },
+  wood: { name: 'Bosque de Coníferas (Lenhador)', icon: '🪵', defaultX: -6.0, defaultZ: -5.5, description: 'Área florestal onde os lenhadores abatem toras de madeira.', radius: 2.8 },
+  stone: { name: 'Pedreira de Rochas (Pedreiro)', icon: '🪨', defaultX: 6.5, defaultZ: -4.5, description: 'Rochas calcárias e blocos extraídos pelos pedreiros.', radius: 2.4 },
+  clay: { name: 'Margem Fluvial (Oleiro)', icon: '🧱', defaultX: 7.0, defaultZ: 3.5, description: 'Depósitos de argila e oficinas dos oleiros.', radius: 2.0 },
+  buildersite: { name: 'Canteiro de Obras (Construtor)', icon: '🔨', defaultX: 3.0, defaultZ: 0, description: 'Andaimagens e obras ativas erguidas pelos construtores.', radius: 1.8 },
+  elderDesk: { name: 'Mesa de Estudos (Ancião)', icon: '📜', defaultX: -2.2, defaultZ: -2.8, description: 'Altar de pergaminhos e registros do ancião da aldeia.', radius: 1.0 },
+  guardPost: { name: 'Posto de Sentinela (Guarda)', icon: '🛡️', defaultX: 5.5, defaultZ: 5.0, description: 'Guarita de vigia e patrulha armada dos guardas.', radius: 1.0 },
+  shelter_1: { name: 'Moradia Inicial', icon: '🛖', defaultX: -2.8, defaultZ: -1.8, description: 'Primeira cabana ou casa de pedra dos aldeões pioneiros.', radius: 1.4 },
+  shelter_2: { name: 'Segunda Moradia', icon: '🛖', defaultX: -2.8, defaultZ: 1.8, description: 'Habitação para a expansão populacional.', radius: 1.4 },
+  shelter_3: { name: 'Terceira Moradia', icon: '🛖', defaultX: 2.8, defaultZ: -2.0, description: 'Alojamento comunitário adicional.', radius: 1.4 },
+  granary: { name: 'Celeiro de Grãos', icon: '🌾', defaultX: 0, defaultZ: 4.0, description: 'Estrutura elevada sobre estacas para estocagem de comida.', radius: 1.8 },
+  village_well: { name: 'Poço Comunitário', icon: '💧', defaultX: 0, defaultZ: -3.8, description: 'Poço de pedra que fornece água potável e irriga os campos.', radius: 1.0 },
+  longhouse: { name: 'Casa Comunitária Longa', icon: '🏛️', defaultX: 0, defaultZ: -1.0, description: 'Grande salão comunal da Idade do Bronze.', radius: 1.5 },
+  ziggurat: { name: 'O Grande Zigurate', icon: '👑', defaultX: 0, defaultZ: -14.0, description: 'Monumento monumental ancestral e triunfo da civilização.', radius: 4.0 },
 };
+
+// Regra de posicionamento: uma instalação não pode ser colocada sobre outra
+// instalação ou construção já existente na cena. Devolve o id do objeto
+// bloqueador, ou null quando o local está livre. Só contam os objetos que
+// realmente existem na cena (placedIds); construções ainda não erguidas
+// não bloqueiam nada.
+export function findPlacementBlocker(
+  x: number,
+  z: number,
+  movingId: string,
+  positions: Record<string, { x: number; z: number }>,
+  placedIds: string[],
+): string | null {
+  const movingRadius = DEFAULT_FACILITY_CONFIGS[movingId]?.radius ?? 2;
+  for (const id of placedIds) {
+    if (id === movingId) continue;
+    const p = positions[id];
+    if (!p) continue;
+    const otherRadius = DEFAULT_FACILITY_CONFIGS[id]?.radius ?? 2;
+    if (Math.hypot(x - p.x, z - p.z) < movingRadius + otherRadius) return id;
+  }
+  return null;
+}
 
 const FACILITY_STORAGE_KEY = 'vila_ancestral_facility_positions_v1';
 
@@ -217,6 +231,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   // Move Facility Mode states
   const [isMoveMode, setIsMoveMode] = useState(false);
+
+  // Dicas de controle ("Arraste para girar", etc.): aparecem só até o
+  // jogador dispensá-las uma vez; depois ficam guardadas.
+  const [hintsVisible, setHintsVisible] = useState(() => !hasSeenHints(
+    typeof localStorage !== 'undefined' ? localStorage : null
+  ));
   const [movingFacilityId, setMovingFacilityId] = useState<string | null>(null);
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>('wheat');
   const [moveToast, setMoveToast] = useState<string | null>(null);
@@ -294,6 +314,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       if (p) {
         const y = getTerrainHeight(p.x, p.z);
         moveRingRef.current.position.set(p.x, y + 0.06, p.z);
+        // O anel mostra o tamanho da instalação selecionada.
+        const r = DEFAULT_FACILITY_CONFIGS[selectedFacilityId]?.radius ?? 2;
+        moveRingRef.current.scale.setScalar(r / 1.8);
         moveRingRef.current.visible = true;
       }
     } else {
@@ -333,11 +356,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const currentSkyColorRef = useRef<THREE.Color>(new THREE.Color(0xdce7eb));
   const currentFogColorRef = useRef<THREE.Color>(new THREE.Color(0xdce7eb));
 
-  // Time of Day State driven directly by continuous gameState.gameHour
-  const [timeOfDayOverride, setTimeOfDayOverride] = useState<'auto' | TimeOfDay>('auto');
-
+  // Time of Day driven ONLY by the continuous gameState.gameHour: the
+  // player cannot change day/night manually (removed in Fase 3).
   const effectiveTimeOfDay: TimeOfDay = useMemo(() => {
-    if (timeOfDayOverride !== 'auto') return timeOfDayOverride;
     const hour = gameState.gameHour ?? 6.0;
     // 05:30 - 08:00 -> Alvorada / Amanhecer
     if (hour >= 5.5 && hour < 8.0) return 'dawn';
@@ -347,7 +368,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     if (hour >= 17.5 && hour < 19.5) return 'sunset';
     // 19.5 - 05.30 -> Noite Sombria
     return 'night';
-  }, [gameState.gameHour, timeOfDayOverride]);
+  }, [gameState.gameHour]);
 
   const currentRoutine = useMemo(() => {
     return getCelestialTimeInfo(gameState.gameHour ?? 6.0).routine;
@@ -368,16 +389,15 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   // Touch state
   const touchStartDistRef = useRef<number | null>(null);
 
-  // Follow camera mode
-  const [followVillager, setFollowVillager] = useState(false);
-
   // Resource nodes positions dynamically linked to facility positions
   const RESOURCE_NODES = useMemo(() => ({
     wheat: getNodePos('wheat', { x: -6.5, z: 4.0 }),
     wood: getNodePos('wood', { x: -6.0, z: -5.5 }),
     stone: getNodePos('stone', { x: 6.5, z: -4.5 }),
     clay: getNodePos('clay', { x: 7.0, z: 3.5 }),
-    storage: getNodePos('campfire', { x: 0, z: 1.2 }),
+    // Ponto de entrega ao lado da fogueira (não no centro dela), para
+    // quem carrega recursos não atravessar o fogo ao depositar.
+    storage: getNodePos('campfire', { x: 0, z: 1.2 }).add(new THREE.Vector3(1.7, 0, 0)),
     campfire: getNodePos('campfire', { x: 0, z: -0.8 }),
     buildersite: getNodePos('buildersite', { x: 3.0, z: 0 }),
     elderDesk: getNodePos('elderDesk', { x: -2.2, z: -2.8 }),
@@ -837,15 +857,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       // Update 3D Villagers movement and animations
       updateVillagersAnimation(delta, time);
 
-      // Camera Follow logic if enabled
-      if (followVillager && selectedVillagerId && cameraRef.current) {
-        const agent = agentsRef.current.get(selectedVillagerId);
-        if (agent) {
-          camTargetRef.current.lerp(agent.pos.clone().add(new THREE.Vector3(0, 0.8, 0)), 0.08);
-          updateCameraPosition();
-        }
-      }
-
       renderer.render(scene, camera);
     };
     animate();
@@ -1032,7 +1043,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         const agentKeys = Array.from(agentsRef.current.keys());
         const idx = agentKeys.indexOf(agent.villager.id);
         const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2;
-        const radius = 1.45 + Math.sin(angle * 4) * 0.25;
+        // Ao redor da fogueira, não em cima dela: o anel antigo (1,45)
+        // deixava o aldeão com os pés no fogo.
+        const radius = 2.1 + Math.sin(angle * 4) * 0.25;
         agent.target = RESOURCE_NODES.campfire.clone().add(
           new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
         );
@@ -1047,7 +1060,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         const agentKeys = Array.from(agentsRef.current.keys());
         const idx = agentKeys.indexOf(agent.villager.id);
         const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2 + Math.PI;
-        const radius = 1.8 + Math.cos(angle * 3) * 0.3;
+        // Ao redor da fogueira, não em cima dela (anel antigo: 1,8).
+        const radius = 2.4 + Math.cos(angle * 3) * 0.3;
         agent.target = RESOURCE_NODES.campfire.clone().add(
           new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
         );
@@ -1170,6 +1184,48 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         const dir = target.clone().sub(pos).normalize();
         pos.x += dir.x * agent.speed * delta;
         pos.z += dir.z * agent.speed * delta;
+
+        // Colisão: aldeões não atravessam uns aos outros nem instalações
+        // e construções. Só desvia em trânsito: perto do destino, deixa
+        // chegar, senão o aldeão nunca alcançaria o trabalho ou a refeição.
+        if (dist > 1.2) {
+          // Separação entre aldeões
+          agentsRef.current.forEach((other) => {
+            if (other === agent) return;
+            const dx = pos.x - other.pos.x;
+            const dz = pos.z - other.pos.z;
+            const d = Math.hypot(dx, dz);
+            const minDist = 0.9;
+            if (d > 0.001 && d < minDist) {
+              const push = minDist - d;
+              pos.x += (dx / d) * push;
+              pos.z += (dz / d) * push;
+            }
+          });
+          // Contorno de instalações e construções. Quando o destino do
+          // aldeão fica dentro da instalação (trabalho, fogueira,
+          // celeiro), ele pode entrar: é para lá que ele está indo.
+          facilityGroupsRef.current.forEach((_, id) => {
+            const p = facilityPositionsRef.current[id];
+            if (!p) return;
+            const r = (DEFAULT_FACILITY_CONFIGS[id]?.radius ?? 2) + 0.5;
+            const tdx = target.x - p.x;
+            const tdz = target.z - p.z;
+            if (Math.hypot(tdx, tdz) < r) return;
+            const dx = pos.x - p.x;
+            const dz = pos.z - p.z;
+            const d = Math.hypot(dx, dz);
+            if (d < r) {
+              if (d > 0.001) {
+                pos.x = p.x + (dx / d) * r;
+                pos.z = p.z + (dz / d) * r;
+              } else {
+                pos.x = p.x + r;
+              }
+            }
+          });
+        }
+
         pos.y = getTerrainHeight(pos.x, pos.z);
         rig.root.position.copy(pos);
 
@@ -1380,10 +1436,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               }
             }
 
-            // Small chance to walk to a new spot around the campfire (18% chance)
+            // Small chance to walk to a new spot around the campfire (18% chance).
+            // Anel, não quadrado: o sorteio antigo (±1,5 em x/z) podia mandar
+            // o aldeão para o centro exato da fogueira.
             if (Math.random() < 0.18) {
+              const wanderAngle = Math.random() * Math.PI * 2;
+              const wanderRadius = 1.9 + Math.random() * 0.8;
               agent.target = RESOURCE_NODES.campfire.clone().add(
-                new THREE.Vector3((Math.random() - 0.5) * 3.0, 0, (Math.random() - 0.5) * 3.0)
+                new THREE.Vector3(
+                  Math.cos(wanderAngle) * wanderRadius,
+                  0,
+                  Math.sin(wanderAngle) * wanderRadius
+                )
               );
             }
           }
@@ -1554,15 +1618,84 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   };
 
   // 5. Mouse / Touch Orbit Controls & Raycasting Selection
+  // Dispensar as dicas no primeiro arrastar: quem já girou a cena não
+  // precisa mais delas, e elas param de brigar com o botão de tarefas.
+  const dismissHintsOnce = () => {
+    if (!hintsVisible) return;
+    markHintsSeen(typeof localStorage !== 'undefined' ? localStorage : null);
+    setHintsVisible(false);
+  };
+
+  // Segurar numa instalação entra no modo mover com ela selecionada.
+  // (O botão "Mover" foi removido na Fase 3.)
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressPosRef = useRef<{ x: number; y: number } | null>(null);
+  const isMoveModeRef = useRef(isMoveMode);
+  useEffect(() => {
+    isMoveModeRef.current = isMoveMode;
+  }, [isMoveMode]);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressPosRef.current = null;
+  };
+
+  const pickFacilityAt = (clientX: number, clientY: number): string | null => {
+    if (!mountRef.current || !sceneRef.current || !cameraRef.current) return null;
+    const rect = mountRef.current.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(x, y), cameraRef.current);
+    const facilityRoots: THREE.Object3D[] = [];
+    facilityGroupsRef.current.forEach((grp) => facilityRoots.push(grp));
+    const facilityHits = raycaster.intersectObjects(facilityRoots, true);
+    if (facilityHits.length === 0) return null;
+    let obj: THREE.Object3D | null = facilityHits[0].object;
+    while (obj && !obj.name.startsWith('facility-')) obj = obj.parent;
+    return obj ? obj.name.replace('facility-', '') : null;
+  };
+
+  const startLongPress = (clientX: number, clientY: number) => {
+    clearLongPress();
+    longPressPosRef.current = { x: clientX, y: clientY };
+    longPressTimerRef.current = window.setTimeout(() => {
+      if (isMoveModeRef.current) return;
+      const facilityId = pickFacilityAt(clientX, clientY);
+      if (facilityId) {
+        setIsMoveMode(true);
+        setSelectedFacilityId(facilityId);
+        audio.playWood();
+        const cfg = DEFAULT_FACILITY_CONFIGS[facilityId];
+        setMoveToast(`${cfg?.name || facilityId} selecionado. Toque no solo para reposicionar.`);
+      }
+    }, 600);
+  };
+
   const handleMouseDown = (e: React.MouseEvent) => {
+    // Cliques em botões e painéis sobre a cena não giram a câmera nem
+    // disparam o segurar-para-mover.
+    if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
     isDraggingRef.current = true;
     hasDraggedRef.current = false;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     isRightClickRef.current = e.button === 2;
+    dismissHintsOnce();
+    startLongPress(e.clientX, e.clientY);
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
     if (!isDraggingRef.current) return;
+    // Arrastar cancela o segurar-para-mover.
+    if (
+      longPressPosRef.current &&
+      Math.hypot(e.clientX - longPressPosRef.current.x, e.clientY - longPressPosRef.current.y) > 8
+    ) {
+      clearLongPress();
+    }
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
     if (Math.hypot(dx, dy) > 4) {
@@ -1581,7 +1714,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       camAngleRef.current.theta -= dx * 0.007;
       camAngleRef.current.phi = Math.max(
         0.2,
-        Math.min(Math.PI / 2.1, camAngleRef.current.phi - dy * 0.007)
+        Math.min(Math.PI / 2.6, camAngleRef.current.phi - dy * 0.007)
       );
     }
     updateCameraPosition();
@@ -1589,22 +1722,30 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
   const handleMouseUp = (e: React.MouseEvent) => {
     isDraggingRef.current = false;
+    clearLongPress();
   };
 
   const handleWheel = (e: React.WheelEvent) => {
+    // Rolar sobre um painel (ex.: a lista de instalações) não dá zoom.
+    if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
     camAngleRef.current.radius = Math.max(
       5,
-      Math.min(32, camAngleRef.current.radius + e.deltaY * 0.02)
+      Math.min(24, camAngleRef.current.radius + e.deltaY * 0.02)
     );
     updateCameraPosition();
   };
 
   // Touch Support (Single touch rotate, pinch zoom)
   const handleTouchStart = (e: React.TouchEvent) => {
+    // Toques em botões e painéis sobre a cena não giram a câmera nem
+    // disparam o segurar-para-mover.
+    if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
     if (e.touches.length === 1) {
       isDraggingRef.current = true;
       hasDraggedRef.current = false;
       dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      dismissHintsOnce();
+      startLongPress(e.touches[0].clientX, e.touches[0].clientY);
     } else if (e.touches.length === 2) {
       isDraggingRef.current = false;
       const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -1620,12 +1761,19 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       if (Math.hypot(dx, dy) > 4) {
         hasDraggedRef.current = true;
       }
+      // Arrastar cancela o segurar-para-mover.
+      if (
+        longPressPosRef.current &&
+        Math.hypot(e.touches[0].clientX - longPressPosRef.current.x, e.touches[0].clientY - longPressPosRef.current.y) > 8
+      ) {
+        clearLongPress();
+      }
       dragStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
 
       camAngleRef.current.theta -= dx * 0.007;
       camAngleRef.current.phi = Math.max(
         0.2,
-        Math.min(Math.PI / 2.1, camAngleRef.current.phi - dy * 0.007)
+        Math.min(Math.PI / 2.6, camAngleRef.current.phi - dy * 0.007)
       );
       updateCameraPosition();
     } else if (e.touches.length === 2 && touchStartDistRef.current !== null) {
@@ -1637,7 +1785,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
       camAngleRef.current.radius = Math.max(
         5,
-        Math.min(32, camAngleRef.current.radius + pinchDelta * 0.05)
+        Math.min(24, camAngleRef.current.radius + pinchDelta * 0.05)
       );
       updateCameraPosition();
     }
@@ -1646,11 +1794,16 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const handleTouchEnd = () => {
     isDraggingRef.current = false;
     touchStartDistRef.current = null;
+    clearLongPress();
   };
 
   // Click on 3D objects (Raycasting)
   const handleClick = (e: React.MouseEvent) => {
     if (hasDraggedRef.current) return;
+    // Cliques em botões e painéis sobre a cena não chegam à cena: sem
+    // isso, o "Concluir" do modo mover borbulhava até aqui e movia a
+    // construção para o ponto do solo atrás da barra (click fantasma).
+    if ((e.target as HTMLElement).tagName !== 'CANVAS') return;
     if (!mountRef.current || !sceneRef.current || !cameraRef.current) return;
     const rect = mountRef.current.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1684,13 +1837,28 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
       // 2. If a facility is already selected, clicking on the ground moves it!
       if (selectedFacilityId) {
+        // Só o solo conta como ponto de destino: antes, qualquer objeto
+        // com altura menor que 25 valia, e a instalação caía em cima de
+        // árvores, pedras e construções.
         const groundHits = raycaster.intersectObjects(sceneRef.current.children, true);
-        const groundHit = groundHits.find(
-          (hit) => hit.object.name === 'ground' || Math.abs(hit.point.y) < 25
-        );
+        const groundHit = groundHits.find((hit) => hit.object.name === 'ground');
         if (groundHit) {
           const newX = Math.round(Math.max(-23, Math.min(23, groundHit.point.x)) * 10) / 10;
           const newZ = Math.round(Math.max(-23, Math.min(23, groundHit.point.z)) * 10) / 10;
+
+          // Não colocar sobre outra instalação ou construção existente.
+          const blockedBy = findPlacementBlocker(
+            newX,
+            newZ,
+            selectedFacilityId,
+            facilityPositions,
+            Array.from(facilityGroupsRef.current.keys()),
+          );
+          if (blockedBy) {
+            const blockerCfg = DEFAULT_FACILITY_CONFIGS[blockedBy];
+            setMoveToast(`⚠️ Perto demais de ${blockerCfg?.name || blockedBy}. Escolha um local livre.`);
+            return;
+          }
 
           setFacilityPositions((prev) => ({
             ...prev,
@@ -1699,7 +1867,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
           audio.playStone();
           const cfg = DEFAULT_FACILITY_CONFIGS[selectedFacilityId];
-          setMoveToast(`✓ ${cfg?.name || selectedFacilityId} movido para (${newX}, ${newZ})!`);
+          setMoveToast(`✓ ${cfg?.name || selectedFacilityId} movido!`);
           return;
         }
       }
@@ -1749,41 +1917,6 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     }
   };
 
-  // Camera presets focused on task areas (tracking dynamic facility coordinates)
-  const resetCamera = (
-    preset: 'overview' | 'fields' | 'camp' | 'quarry' | 'forest' | 'clay' | 'builder'
-  ) => {
-    if (preset === 'overview') {
-      camAngleRef.current = { theta: Math.PI / 4, phi: Math.PI / 3.2, radius: 16 };
-      camTargetRef.current.set(0, 0.8, 0);
-    } else if (preset === 'fields') {
-      const p = facilityPositionsRef.current['wheat'] || { x: -6.5, z: 4.0 };
-      camAngleRef.current = { theta: Math.PI / 1.8, phi: Math.PI / 3.4, radius: 10 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'forest') {
-      const p = facilityPositionsRef.current['wood'] || { x: -6.0, z: -5.5 };
-      camAngleRef.current = { theta: Math.PI * 0.75, phi: Math.PI / 3.3, radius: 11 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'quarry') {
-      const p = facilityPositionsRef.current['stone'] || { x: 6.5, z: -4.5 };
-      camAngleRef.current = { theta: -Math.PI / 3, phi: Math.PI / 3.4, radius: 10 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'clay') {
-      const p = facilityPositionsRef.current['clay'] || { x: 7.0, z: 3.5 };
-      camAngleRef.current = { theta: -Math.PI * 0.65, phi: Math.PI / 3.3, radius: 10 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'builder') {
-      const p = facilityPositionsRef.current['buildersite'] || { x: 3.0, z: 0 };
-      camAngleRef.current = { theta: -Math.PI / 5, phi: Math.PI / 3.2, radius: 9 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    } else if (preset === 'camp') {
-      const p = facilityPositionsRef.current['campfire'] || { x: 0, z: -0.8 };
-      camAngleRef.current = { theta: 0, phi: Math.PI / 3.0, radius: 8 };
-      camTargetRef.current.set(p.x, getTerrainHeight(p.x, p.z) + 0.8, p.z);
-    }
-    updateCameraPosition();
-  };
-
   const selectedVillager = gameState.villagers.find((v) => v.id === selectedVillagerId);
 
   return (
@@ -1800,139 +1933,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       onClick={handleClick}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* 3D View Controls HUD Bar (Positioned below top game header) */}
-      <div className="absolute top-16 right-3 sm:right-4 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
-        {/* Camera Preset Quick Buttons focused on Work Areas */}
-        <div className="pointer-events-auto bg-[#FDFBF7]/95 backdrop-blur-xs border-2 border-[#33261D] p-1 rounded-xl shadow-md flex items-center gap-1 overflow-x-auto max-w-[85vw] sm:max-w-none">
-          <button
-            onClick={() => resetCamera('overview')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Visão Geral da Aldeia"
-          >
-            Geral
-          </button>
-          <button
-            onClick={() => resetCamera('fields')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Campos de Trigo (Agricultores)"
-          >
-            🌾 Trigo
-          </button>
-          <button
-            onClick={() => resetCamera('forest')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Floresta de Coníferas (Lenhadores)"
-          >
-            🪵 Floresta
-          </button>
-          <button
-            onClick={() => resetCamera('quarry')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Pedreira de Rochas (Pedreiros)"
-          >
-            🪨 Pedreira
-          </button>
-          <button
-            onClick={() => resetCamera('clay')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Margem Fluvial de Argila (Oleiros)"
-          >
-            🧱 Argila
-          </button>
-          <button
-            onClick={() => resetCamera('builder')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Canteiro de Obras (Construtores)"
-          >
-            🔨 Obras
-          </button>
-          <button
-            onClick={() => resetCamera('camp')}
-            className="px-2 py-1 text-[11px] font-bold rounded-lg hover:bg-[#EFE4CE] text-stone-800 transition-colors whitespace-nowrap"
-            title="Centro / Fogueira da Vila"
-          >
-            🛖 Centro
-          </button>
-
-          <div className="h-4 w-px bg-stone-300 mx-1"></div>
-
-          <button
-            onClick={() => setFollowVillager(!followVillager)}
-            disabled={!selectedVillagerId}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1 transition-colors ${
-              followVillager
-                ? 'bg-[#E5B84B] text-[#2C241E] shadow-xs'
-                : 'text-stone-700 hover:bg-[#EFE4CE] disabled:opacity-40'
-            }`}
-            title="Seguir com a câmera"
-          >
-            <Eye size={13} />
-            <span>Seguir</span>
-          </button>
-        </div>
-
-        {/* Move Facility Mode Toggle Button */}
-        <div className="pointer-events-auto bg-[#FDFBF7]/95 backdrop-blur-xs border-2 border-[#33261D] p-1 rounded-xl shadow-md flex items-center">
-          <button
-            onClick={() => {
-              const next = !isMoveMode;
-              setIsMoveMode(next);
-              if (next && !selectedFacilityId) {
-                setSelectedFacilityId('wheat');
-              }
-              audio.playWood();
-            }}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-              isMoveMode
-                ? 'bg-amber-400 text-stone-950 ring-2 ring-stone-900 shadow-xs font-extrabold'
-                : 'text-stone-700 hover:bg-[#EFE4CE]'
-            }`}
-            title="Reorganizar e mover instalações e edifícios da vila no terreno"
-          >
-            <Move size={13} />
-            <span className="hidden sm:inline">{isMoveMode ? 'Mover Ativo' : 'Mover'}</span>
-            <span className="sm:hidden">{isMoveMode ? 'Ativo' : 'Mover'}</span>
-          </button>
-        </div>
-
-        {/* Time of Day / Atmospheric Lighting Badge & Cycle Button */}
-        <div className="pointer-events-auto bg-[#FDFBF7]/95 backdrop-blur-xs border-2 border-[#33261D] p-1 rounded-xl shadow-md flex items-center gap-1.5">
-          <button
-            onClick={() => {
-              audio.playWood();
-              // Cycle through: auto -> day -> sunset -> night -> dawn -> auto
-              const next: Record<string, 'auto' | TimeOfDay> = {
-                auto: 'day',
-                day: 'sunset',
-                sunset: 'night',
-                night: 'dawn',
-                dawn: 'auto',
-              };
-              setTimeOfDayOverride(next[timeOfDayOverride]);
-            }}
-            className={`px-2.5 py-1 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-              effectiveTimeOfDay === 'night'
-                ? 'bg-[#0f172a] text-[#93c5fd] shadow-xs'
-                : effectiveTimeOfDay === 'sunset'
-                ? 'bg-[#7c2d12] text-[#fed7aa] shadow-xs'
-                : effectiveTimeOfDay === 'dawn'
-                ? 'bg-[#581c87] text-[#f5d0fe] shadow-xs'
-                : 'bg-[#FAF3E7] text-amber-950 hover:bg-[#EFE4CE]'
-            }`}
-            title={`Iluminação: ${TIME_OF_DAY_INFO[effectiveTimeOfDay].name}. Alterna suavemente entre dia e noite.`}
-          >
-            <span className="text-sm">{TIME_OF_DAY_INFO[effectiveTimeOfDay].icon}</span>
-            <span>{TIME_OF_DAY_INFO[effectiveTimeOfDay].name}</span>
-            {timeOfDayOverride === 'auto' ? (
-              <span className="text-[10px] opacity-75 font-mono">(Automático)</span>
-            ) : (
-              <span className="text-[10px] bg-white/20 px-1 rounded font-mono">Fixo</span>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Move Facility Floating Toolbar */}
+      {/* Move Facility Floating Toolbar (entra com segurar numa instalação) */}
       {isMoveMode && (
         <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl bg-[#FDFBF7]/95 backdrop-blur-md border-3 border-[#33261D] rounded-2xl p-3 shadow-2xl animate-in fade-in slide-in-from-top-3 pointer-events-auto">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-stone-200 pb-2 mb-2">
@@ -1944,8 +1945,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                 </h3>
                 <p className="text-[11px] text-amber-900 font-bold">
                   {selectedFacilityId
-                    ? `Selecionado: ${DEFAULT_FACILITY_CONFIGS[selectedFacilityId]?.name || selectedFacilityId}. Clique no solo 3D para reposicionar.`
-                    : 'Selecione uma instalação abaixo ou clique no cenário 3D.'}
+                    ? `Selecionado: ${DEFAULT_FACILITY_CONFIGS[selectedFacilityId]?.name || selectedFacilityId}. Toque no solo 3D para reposicionar.`
+                    : 'Segure numa instalação na cena para selecioná-la, ou escolha uma abaixo.'}
                 </p>
               </div>
             </div>
@@ -2010,7 +2011,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
       {/* Floating Toast Notification */}
       {moveToast && (
-        <div className="absolute top-36 left-1/2 -translate-x-1/2 z-30 bg-[#2C241E]/95 backdrop-blur-xs text-[#FAF3E7] border border-amber-400/60 px-4 py-2 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 pointer-events-none">
+        <div className="absolute top-64 left-1/2 -translate-x-1/2 z-30 bg-[#2C241E]/95 backdrop-blur-xs text-[#FAF3E7] border border-amber-400/60 px-4 py-2 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 pointer-events-none">
           <span>✨</span>
           <span>{moveToast}</span>
         </div>
@@ -2171,16 +2172,27 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         </div>
       )}
 
-      {/* Controls helper hint in corner */}
-      <div className="absolute bottom-3 right-3 z-10 bg-[#FDFBF7]/85 backdrop-blur-xs border-2 border-[#33261D] px-3 py-1.5 rounded-xl text-[11px] font-medium text-stone-700 shadow-sm pointer-events-none flex items-center gap-2">
-        <span>🖱️ Arraste para girar</span>
-        <span>·</span>
-        <span>📜 Zoom</span>
-        <span>·</span>
-        <span>🎯 Clique nos aldeões</span>
-        <span>·</span>
-        <span>🏗️ Mova instalações</span>
-      </div>
+      {/* Controls helper hint in corner — só até ser dispensada uma vez */}
+      {hintsVisible && (
+        <div className="absolute bottom-3 right-3 z-10 bg-[#FDFBF7]/85 backdrop-blur-xs border-2 border-[#33261D] px-3 py-1.5 rounded-xl text-[11px] font-medium text-stone-700 shadow-sm flex items-center gap-2">
+          <span>🖱️ Arraste para girar</span>
+          <span>·</span>
+          <span>📜 Zoom</span>
+          <span>·</span>
+          <span>🎯 Clique nos aldeões</span>
+          <button
+            onClick={() => {
+              markHintsSeen(typeof localStorage !== 'undefined' ? localStorage : null);
+              setHintsVisible(false);
+            }}
+            className="ml-1 p-0.5 rounded-md text-stone-500 hover:text-stone-900 hover:bg-stone-200 cursor-pointer pointer-events-auto"
+            title="Dispensar dicas"
+            aria-label="Dispensar dicas"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
     </div>
   );
 };
