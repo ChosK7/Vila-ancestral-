@@ -18,6 +18,7 @@ import {
   Wheat,
 } from 'lucide-react';
 import { audio } from '../utils/audio';
+import { CAMPFIRE_WOOD_COST } from '../game/OpeningSystem';
 
 interface TaskAssignmentBarProps {
   gameState: GameState;
@@ -30,6 +31,8 @@ interface TaskAssignmentBarProps {
   onRecruitVillager: () => void;
   onUnlockJob: (job: JobType) => void;
   onClaimMissionReward: (missionId: string) => void;
+  /** Abertura (Fase 4): acender a primeira fogueira a partir da missão. */
+  onLightCampfire?: () => void;
   rates: {
     foodNet: number;
     foodProduced: number;
@@ -64,6 +67,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
   onRecruitVillager,
   onUnlockJob,
   onClaimMissionReward,
+  onLightCampfire,
   rates,
 }) => {
   const {
@@ -71,7 +75,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
     resources,
     buildings,
     autoAssignIdle = true,
-    unlockedJobs = ['farmer', 'lumberjack', 'quarryman'],
+    unlockedJobs = ['farmer', 'lumberjack'],
     villageLevel = 1,
     villageXP = 0,
     xpToNextLevel = 100,
@@ -167,9 +171,10 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
       badge: 'Oleiro',
       description: 'Molda argila das margens fluviais para cerâmicas e tábuas duráveis.',
       productionHint: (r) => `+${r.clay} argila/turno`,
-      unlockCondition: 'Requer Nível 2 da Vila OU 15 Conhecimento',
+      unlockCondition: 'Requer Argila descoberta (Era 3) E Nível 2 da Vila OU 15 Conhecimento',
       isUnlockedCheck: (s) => s.unlockedJobs?.includes('potter') || false,
-      canUnlockNowCheck: (s) => (s.villageLevel || 1) >= 2 || s.resources.knowledge >= 15,
+      canUnlockNowCheck: (s) =>
+        (s.clayDiscovered ?? true) && ((s.villageLevel || 1) >= 2 || s.resources.knowledge >= 15),
     },
     // 5. Advanced: Pesquisar Saber (desbloqueável)
     {
@@ -513,6 +518,44 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                   Cumpra objetivos para ganhar XP, subir de nível da vila e desbloquear novas coletas!
                 </p>
               </div>
+
+              {/* Abertura (Fase 4): a primeira fogueira fica aqui até ser
+                  acesa — o aviso do topo pode ser dispensado, a missão não. */}
+              {!gameState.campfireLit && (
+                <div className="p-2.5 rounded-xl border-2 border-amber-600 bg-amber-50/90 flex flex-col gap-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="font-display font-black text-xs text-stone-900 leading-tight">
+                        🔥 Acenda a Primeira Fogueira
+                      </h4>
+                      <p className="text-[11px] text-stone-600 mt-0.5">
+                        Recolha {CAMPFIRE_WOOD_COST} madeiras — toque numa pilha
+                        de madeira ou num arbusto — e acenda o fogo antes das
+                        21:30. Sem ele, as trevas da primeira noite os tragam.
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-mono font-bold text-stone-500">
+                      {Math.min(CAMPFIRE_WOOD_COST, Math.floor(resources.wood))}/{CAMPFIRE_WOOD_COST}
+                    </span>
+                  </div>
+                  <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-amber-500 transition-all duration-300"
+                      style={{ width: `${Math.min(100, (resources.wood / CAMPFIRE_WOOD_COST) * 100)}%` }}
+                    ></div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      audio.playWood();
+                      onLightCampfire?.();
+                    }}
+                    disabled={resources.wood < CAMPFIRE_WOOD_COST}
+                    className="mt-0.5 px-3 py-1.5 rounded-lg bg-amber-500 text-[#2B1A12] font-display font-black text-xs hover:bg-amber-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Acender Fogueira ({CAMPFIRE_WOOD_COST} madeiras)
+                  </button>
+                </div>
+              )}
 
               {dailyMissions.map((mission) => {
                 const isReadyToClaim = mission.completed && !mission.claimed;

@@ -138,8 +138,10 @@ export function advanceSimulationDay(
   const deaths = updatedVillagers.length - survivors.length;
   updatedVillagers = survivors;
   let isGameOver = prevState.isGameOver;
+  let gameOverReason = prevState.gameOverReason;
   if (!gameWon && updatedVillagers.length === 0) {
     isGameOver = true;
+    gameOverReason = 'starvation';
   }
 
   // 7. Sorteio de evento aleatório a cada 3 turnos
@@ -218,6 +220,7 @@ export function advanceSimulationDay(
     lastTurnReport: report,
     gameWon,
     isGameOver,
+    gameOverReason,
     journal,
   };
 

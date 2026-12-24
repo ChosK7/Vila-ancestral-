@@ -27,6 +27,7 @@ export const EventModal: React.FC<EventModalProps> = ({
               {event.imageTheme === 'wanderers' && '🚶‍♂️'}
               {event.imageTheme === 'harvest' && '🌾'}
               {event.imageTheme === 'scout' && '🐺'}
+              {event.imageTheme === 'darkness' && '👁️'}
             </span>
             <div>
               <span className="text-[10px] font-bold tracking-wider uppercase text-amber-800">

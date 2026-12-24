@@ -492,6 +492,30 @@ export function createPebbleMesh(scale: number = 1.0): THREE.Group {
   return group;
 }
 
+const woodPileMat = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.95 });
+const woodPileMatLight = new THREE.MeshStandardMaterial({ color: 0x9c6b3f, roughness: 0.95 });
+
+/**
+ * Pilha de galhos e troncos caídos (Fase 4 — abertura): madeira solta no
+ * chão que o jogador pode mandar um aldeão recolher. Cada pilha dá 2 madeiras.
+ */
+export function createWoodPileMesh(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'wood_pile';
+
+  const logGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.1, 6);
+  const angles = [0.4, -0.5, 1.2, -1.1];
+  angles.forEach((angle, i) => {
+    const log = new THREE.Mesh(logGeo, i % 2 === 0 ? woodPileMat : woodPileMatLight);
+    log.rotation.set(Math.PI / 2, 0, angle);
+    log.position.set((i - 1.5) * 0.12, 0.1 + (i % 2) * 0.09, (i % 2 === 0 ? 0.08 : -0.08));
+    log.castShadow = true;
+    group.add(log);
+  });
+
+  return group;
+}
+
 /**
  * Gera a floresta densa e variada nas bordas e perímetro exterior do mapa (74x74).
  * Combina 8 espécies de árvores: Coníferas, Acácias, Carvalhos Verdes e Dourados,
@@ -702,6 +726,9 @@ export function createUndergrowthVegetationGroup(): THREE.Group {
     const hasFlowers = Math.random() > 0.5;
     const shrub = createShrubMesh(scale, hasFlowers);
 
+    // Arbustos podem ser limpos pelo jogador (Fase 4): o nome marca os
+    // que são clicáveis — cada um dá 1 madeira quando um aldeão o remove.
+    shrub.name = `collectable-shrub-${i}`;
     const y = getTerrainHeight(x, z);
     shrub.position.set(x, y, z);
     shrub.rotation.y = Math.random() * Math.PI * 2;
