@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import { Trophy, Sparkles, RefreshCw, ArrowRight } from 'lucide-react';
+import { Trophy, RefreshCw, ArrowRight } from 'lucide-react';
 import { audio } from '../utils/audio';
 
 interface VictoryModalProps {

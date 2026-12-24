@@ -1,6 +1,6 @@
 import React from 'react';
 import { GameState } from '../types/game';
-import { ChevronDown, ChevronUp, Shield, Users, AlertTriangle, Sparkles, Heart } from 'lucide-react';
+import { ChevronDown, ChevronUp, Shield, Users, AlertTriangle, Heart } from 'lucide-react';
 import { audio } from '../utils/audio';
 import { calculateDefense } from '../game/ResourceSystem';
 

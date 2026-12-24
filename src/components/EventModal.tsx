@@ -1,6 +1,6 @@
 import React from 'react';
 import { GameEvent, GameState } from '../types/game';
-import { Sparkles, HelpCircle, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { audio } from '../utils/audio';
 
 interface EventModalProps {

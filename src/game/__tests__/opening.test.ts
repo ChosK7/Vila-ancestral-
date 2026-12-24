@@ -8,7 +8,7 @@ import {
 } from '../OpeningSystem';
 import { INTRO_STORY } from '../../data/story';
 import { processGameTimeTick } from '../GameClock';
-import { isFarmEstablished } from '../../three/ThreeVillageScene';
+import { isFarmEstablished } from '../../three/facilities';
 import { GameState } from '../../types/game';
 
 function dayOneState(overrides: Partial<GameState>): GameState {

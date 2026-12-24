@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  getNightEyeCount,
   getCollectYield,
+  selectAutonomousWoodPile,
+} from '../collectables';
+import { isFixedSector } from '../facilities';
+import { getNightEyeCount, NIGHT_EYE_MAX } from '../sceneLighting';
+import {
   getFacingRotation,
   lerpFacingRotation,
-  selectAutonomousWoodPile,
-  NIGHT_EYE_MAX,
-  isFixedSector,
-} from '../ThreeVillageScene';
+} from '../villagerAgents';
 
 describe('setores naturais fixos', () => {
   test('bosque, pedreira e argila não podem ser movidos', () => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { TurnReport } from '../types/game';
-import { Check, AlertTriangle, ArrowRight, Sparkles, Building2, TrendingUp } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Sparkles, TrendingUp } from 'lucide-react';
 
 interface TurnReportModalProps {
   report: TurnReport | null;

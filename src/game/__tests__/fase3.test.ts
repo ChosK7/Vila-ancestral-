@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { hasSeenHints, markHintsSeen, HINTS_STORAGE_KEY } from '../../utils/hints';
 import { INITIAL_STATE } from '../../data/initialData';
-import { findPlacementBlocker, DEFAULT_FACILITY_CONFIGS } from '../../three/ThreeVillageScene';
+import { findPlacementBlocker, DEFAULT_FACILITY_CONFIGS } from '../../three/facilities';
 
 function fakeStorage(): { getItem(k: string): string | null; setItem(k: string, v: string): void; data: Record<string, string> } {
   const store = {
