@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import { DailyMission, GameState, JobType } from '../types/game';
+import { GameState, JobType } from '../types/game';
 import {
   Minus,
   Plus,
-  Users,
   Zap,
-  Check,
   ChevronDown,
   ChevronUp,
   UserPlus,
@@ -13,7 +11,6 @@ import {
   Sparkles,
   Heart,
   Target,
-  Award,
   Flame,
   Wheat,
 } from 'lucide-react';

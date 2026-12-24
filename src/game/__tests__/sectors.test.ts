@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { INITIAL_STATE } from '../../data/initialData';
 import { checkSectorDiscovery, CLAY_DISCOVERY_ERA, QUARRY_DISCOVERY_LEVEL } from '../SectorSystem';
-import { DEFAULT_FACILITY_CONFIGS, WOOD_PILE_POSITIONS } from '../../three/ThreeVillageScene';
+import { WOOD_PILE_POSITIONS } from '../../three/collectables';
+import { DEFAULT_FACILITY_CONFIGS } from '../../three/facilities';
 import { getTerrainHeight } from '../../three/environmentMeshes';
 
 describe('descoberta de setores', () => {

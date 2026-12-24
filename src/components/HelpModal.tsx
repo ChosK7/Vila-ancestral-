@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, BookOpen, Users, Hammer, Shield, Sparkles, ChevronLeft } from 'lucide-react';
+import { X, BookOpen, Users, Shield, Sparkles, ChevronLeft } from 'lucide-react';
 
 interface HelpModalProps {
   isOpen: boolean;

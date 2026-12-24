@@ -359,16 +359,6 @@ export function processGameTimeTick(
 }
 
 /**
- * Alterna a pausa do tempo do jogo.
- */
-export function toggleTimePause(prev: GameState): GameState {
-  return {
-    ...prev,
-    isTimePaused: !prev.isTimePaused,
-  };
-}
-
-/**
  * Hook centralizado que executa o ciclo de tempo contínuo do jogo.
  * Conecta o timer do GameClock ao estado do React sem poluir o componente principal.
  */
