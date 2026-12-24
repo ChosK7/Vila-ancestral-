@@ -24,14 +24,14 @@ export const CelestialTimeCycle: React.FC<CelestialTimeCycleProps> = ({
   if (compact) {
     return (
       <div
-        className={`px-1 py-1 rounded-lg border-2 border-[#33261D] flex items-center gap-1 transition-all shadow-sm select-none ${
+        className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border-2 border-[#33261D] px-1 py-1 shadow-sm select-none transition-all ${
           timeInfo.isDay
             ? 'bg-gradient-to-r from-[#FFFBF0] to-[#FEF3C7] text-[#2C241E]'
             : 'bg-gradient-to-r from-[#4A3828] to-[#5C4630] text-[#FFF3D6] border-[#C9A227]'
         }`}
         title={`${season.name} · Ano ${year} · Dia ${turn} — ${timeInfo.celestialName} (${timeInfo.timeFormatted}) · ${timeInfo.routineTitle}`}
       >
-        <span className="text-base leading-none">{timeInfo.icon}</span>
+        <span className="shrink-0 text-sm leading-none">{timeInfo.icon}</span>
         <span className="flex flex-col leading-none">
           <span
             className={`font-mono font-black text-xs tracking-tight ${

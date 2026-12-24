@@ -129,14 +129,16 @@ function VillageGame() {
 
       {/* 2. TOP SINGLE LINE HEADER: "apenas uma linha superior com: Nome do jogador. Barra de recursos expansível ao clicar para recursos que não aparecem." */}
       <header
-        className={`fixed top-0 left-0 right-0 z-30 min-h-14 backdrop-blur-md border-b-[3px] px-2 py-1.5 sm:px-5 flex items-center justify-between gap-1 transition-colors ${
+        className={`fixed top-0 left-0 right-0 z-30 min-h-14 backdrop-blur-md border-b-[3px] px-1.5 py-1.5 sm:px-5 flex items-center justify-between gap-1 sm:gap-2 transition-colors ${
           isNightHour(gameState.gameHour ?? 15.0)
             ? 'bg-[#F5EAD9] border-[#C9A227] shadow-[0_3px_14px_rgba(0,0,0,0.55)]'
             : 'bg-[#F5EAD9]/95 border-[#33261D] shadow-md'
         }`}
       >
-        {/* Left: Player Name & Season */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Left: Player Name & Season. No celular estreito (<380 px) o
+            chip vira só a coroa tocável: nome + recursos + relógio + menu
+            não cabem em 360 px e o relógio/menu cortavam fora da tela. */}
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {/* Player Name (Clickable / Editable) */}
           {isEditingName ? (
             <form
@@ -153,7 +155,7 @@ function VillageGame() {
                 onBlur={savePlayerName}
                 autoFocus
                 maxLength={24}
-                className="bg-white border-2 border-[#33261D] rounded-lg px-2 py-0.5 text-xs font-display font-black text-[#2C241E] w-32 sm:w-44 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
+                className="bg-white border-2 border-[#33261D] rounded-lg px-2 py-0.5 text-xs font-display font-black text-[#2C241E] w-28 min-[480px]:w-36 sm:w-44 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
               />
               <button
                 type="submit"
@@ -164,16 +166,16 @@ function VillageGame() {
             </form>
           ) : gameState.playerNameLocked ? (
             <div
-              className="flex items-center gap-1.5 px-1.5 sm:px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
-              title="O nome da vila só pode ser alterado uma vez"
+              className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-1.5 sm:px-2 py-1 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D] shadow-2xs"
+              title={`${gameState.playerName || 'Líder Tribal'} — o nome da vila só pode ser alterado uma vez`}
             >
-              <span className="text-sm">👑</span>
-              <div className="text-left min-w-0">
-                <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block leading-none">
+              <span className="shrink-0 text-sm">👑</span>
+              <div className="hidden min-w-0 text-left min-[380px]:block">
+                <span className="hidden text-[9px] font-bold uppercase leading-none tracking-wider text-stone-500 sm:block">
                   Jogador
                 </span>
                 <span className="font-display font-black text-xs sm:text-sm text-[#2C241E] leading-tight flex items-center gap-1">
-                  <span className="max-w-[88px] sm:max-w-none truncate">{gameState.playerName || 'Líder Tribal'}</span>
+                  <span className="max-w-[52px] min-[480px]:max-w-[88px] sm:max-w-[120px] lg:max-w-none truncate">{gameState.playerName || 'Líder Tribal'}</span>
                   <span className="text-[10px] hidden sm:inline" title="Nome travado">🔒</span>
                 </span>
               </div>
@@ -184,16 +186,17 @@ function VillageGame() {
                 setTempPlayerName(gameState.playerName || 'Líder Tribal');
                 setIsEditingName(true);
               }}
-              className="group flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] px-1.5 py-1 shadow-[0_3px_0_rgba(51,38,29,0.9)] transition-all hover:bg-[#EFE4CE] active:translate-y-0.5 active:shadow-[0_1px_0_rgba(51,38,29,0.9)] cursor-pointer sm:px-2"
+              className="group flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFBF5] px-1.5 py-1 shadow-[0_3px_0_rgba(51,38,29,0.9)] transition-all hover:bg-[#EFE4CE] active:translate-y-0.5 active:shadow-[0_1px_0_rgba(51,38,29,0.9)] cursor-pointer sm:px-2"
               title="Clique para editar o Nome do Jogador (só pode ser alterado uma vez)"
+              aria-label={`Editar nome do jogador: ${gameState.playerName || 'Líder Tribal'} (só pode ser alterado uma vez)`}
             >
-              <span className="text-sm">👑</span>
-              <div className="text-left min-w-0">
-                <span className="text-[9px] font-bold text-stone-500 uppercase tracking-wider block leading-none">
+              <span className="shrink-0 text-sm">👑</span>
+              <div className="hidden min-w-0 text-left min-[380px]:block">
+                <span className="hidden text-[9px] font-bold uppercase leading-none tracking-wider text-stone-500 sm:block">
                   Jogador
                 </span>
                 <span className="font-display font-black text-xs sm:text-sm text-[#2C241E] leading-tight flex items-center gap-1">
-                  <span className="max-w-[88px] sm:max-w-none truncate">{gameState.playerName || 'Líder Tribal'}</span>
+                  <span className="max-w-[52px] min-[480px]:max-w-[88px] sm:max-w-[120px] lg:max-w-none truncate">{gameState.playerName || 'Líder Tribal'}</span>
                   <Edit2 size={10} className="text-stone-400 group-hover:text-stone-700 hidden sm:inline" />
                 </span>
               </div>
@@ -202,8 +205,14 @@ function VillageGame() {
 
         </div>
 
-        {/* Center: Expandable Resource Bar (Expands on click to show hidden resources like Clay, Knowledge, Defense) */}
-        <div className="flex items-center justify-center">
+        {/* Center: Expandable Resource Bar (Expands on click to show hidden resources like Clay, Knowledge, Defense).
+            Editando o nome em tela estreita, ela sai da frente para o
+            campo caber sem empurrar relógio e menu para fora. */}
+        <div
+          className={`min-w-0 items-center justify-center ${
+            isEditingName ? 'hidden min-[560px]:flex' : 'flex'
+          }`}
+        >
           <ExpandableResourceBar
             gameState={gameState}
             isExpanded={isResourceExpanded}
@@ -215,14 +224,14 @@ function VillageGame() {
         {/* Right: Action Buttons & Navigation.
             O botão de Tarefas não fica aqui: a única entrada é o botão
             flutuante "Designar Tarefas" na parte inferior da tela. */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {/* Buildings Menu Toggle */}
           <button
             onClick={() => {
               audio.playUiClick();
               setIsBuildingDrawerOpen(!isBuildingDrawerOpen);
             }}
-            className={`va-btn !min-h-10 hidden px-3 text-xs md:inline-flex ${isBuildingDrawerOpen ? 'va-btn-dark' : ''}`}
+            className={`va-btn !min-h-10 hidden px-3 text-xs xl:inline-flex ${isBuildingDrawerOpen ? 'va-btn-dark' : ''}`}
             title="Construções da vila"
           >
             <Hammer size={14} />
@@ -235,7 +244,7 @@ function VillageGame() {
               audio.playUiClick();
               setIsTechTreeOpen(true);
             }}
-            className="va-btn !min-h-10 hidden px-3 text-xs md:inline-flex"
+            className="va-btn !min-h-10 hidden px-3 text-xs xl:inline-flex"
             title="Pesquisas tecnológicas"
           >
             <BookOpen size={14} />
@@ -248,30 +257,31 @@ function VillageGame() {
               audio.playUiClick();
               setIsStoryOpen(true);
             }}
-            className="va-btn !min-h-10 hidden px-3 text-xs md:inline-flex"
+            className="va-btn !min-h-10 hidden px-3 text-xs xl:inline-flex"
             title="História, objetivos e crônica da vila"
           >
             <span className="text-sm">📖</span>
             <span className="hidden sm:inline">História</span>
           </button>
 
-          {/* Relógio integrado à barra superior: compacto no celular
-              (só ícone + hora) e completo no desktop. Não há mais relógio
-              flutuante sobre a cena — ele cobria os outros menus. */}
-          <div className="md:hidden">
+          {/* Relógio integrado à barra superior: compacto até telas
+              largas (hora + estação/dia) e completo no desktop largo.
+              Não há mais relógio flutuante sobre a cena — ele cobria os
+              outros menus. */}
+          <div className="xl:hidden">
             <CelestialTimeCycle gameState={gameState} compact />
           </div>
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <CelestialTimeCycle
               gameState={gameState}
               />
           </div>
 
-          {/* Som / Ajuda — só no desktop, no celular vão para o menu ⋯.
+          {/* Som / Ajuda — só em tela larga; no resto vão para o menu ⋯.
               Não há botão de reiniciar no jogo: ele facilitava demais e o
               reinício antigo nem era completo. Recomeçar só existe depois
               de derrota ou vitória, e agora é um reinício de verdade. */}
-          <div className="hidden md:flex items-center gap-1.5">
+          <div className="hidden xl:flex items-center gap-1.5">
             <button
               onClick={handleToggleSound}
               className="va-btn !min-h-10 !px-2.5 !py-1.5"
@@ -289,14 +299,14 @@ function VillageGame() {
             </button>
           </div>
 
-          {/* Menu ⋯ do celular: Construir, Pesquisas, História, Som, Ajuda */}
-          <div className="relative md:hidden">
+          {/* Menu ⋯ (celular e telas médias): Construir, Pesquisas, História, Som, Ajuda */}
+          <div className="relative xl:hidden">
             <button
               onClick={() => {
                 audio.playUiClick();
                 setIsMobileMenuOpen(!isMobileMenuOpen);
               }}
-              className={`va-btn !min-h-10 !px-2.5 !py-1.5 ${isMobileMenuOpen ? 'va-btn-dark' : ''}`}
+              className={`va-btn !min-h-11 !min-w-11 !px-2 !py-1.5 ${isMobileMenuOpen ? 'va-btn-dark' : ''}`}
               title="Menu"
               aria-label="Menu"
             >
@@ -372,13 +382,15 @@ function VillageGame() {
 
       {/* Acelerar a noite: visível durante a noite (21:30–06:00).
           Custa madeiras conforme o nível da vila e roda o relógio 3x
-          até o amanhecer. Some durante a cinemática da escuridão. */}
+          até o amanhecer. Some durante a cinemática da escuridão.
+          No celular fica acima das dicas e à esquerda do botão Girar,
+          para não cobrir nenhum dos dois. */}
       {gameState.introSeen &&
         gameState.campfireLit &&
         !gameState.isGameOver &&
         !gameState.darknessCinematic &&
         isNightHour(gameState.gameHour ?? 6.0) && (
-          <div className="fixed bottom-[5.25rem] left-3 right-24 z-30 sm:left-1/2 sm:right-auto sm:w-[min(92vw,28rem)] sm:-translate-x-1/2 pointer-events-auto">
+          <div className="fixed bottom-[10rem] left-3 right-[6.75rem] z-30 sm:bottom-[5.25rem] sm:left-1/2 sm:right-auto sm:w-[min(92vw,28rem)] sm:-translate-x-1/2 pointer-events-auto">
             <button
               onClick={handleAccelerateNight}
               disabled={!canAccelerateNight(gameState)}

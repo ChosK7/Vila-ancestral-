@@ -72,19 +72,19 @@ export const ExpandableResourceBar: React.FC<ExpandableResourceBarProps> = ({
           audio.playUiClick();
           onToggleExpand();
         }}
-        className={`flex min-h-11 items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-[0_3px_0_rgba(51,38,29,0.9)] active:translate-y-0.5 active:shadow-[0_1px_0_rgba(51,38,29,0.9)] cursor-pointer ${
+        className={`flex min-h-11 items-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] text-xs font-bold transition-all shadow-[0_3px_0_rgba(51,38,29,0.9)] active:translate-y-0.5 active:shadow-[0_1px_0_rgba(51,38,29,0.9)] cursor-pointer ${
           isExpanded
             ? 'bg-[#33261D] text-[#FFFBF5]'
             : 'bg-[#FFFDF9]/95 text-stone-900 hover:bg-[#F5EAD9]'
         }`}
         title="Clique para ver todos os recursos (Argila, Conhecimento, Defesa, Armazenamento)"
       >
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-0.5 sm:gap-1">
           <span>🌾</span>
           <ResourceCount value={Math.floor(resources.food)} />
         </span>
         <span className={isExpanded ? 'text-[#C9A227]' : 'text-stone-300'}>·</span>
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-0.5 sm:gap-1">
           <span>🪵</span>
           <ResourceCount value={Math.floor(resources.wood)} />
         </span>

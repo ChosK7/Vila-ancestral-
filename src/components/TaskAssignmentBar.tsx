@@ -220,7 +220,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
             audio.playUiClick();
             onToggle();
           }}
-          className={`va-btn min-h-12 px-4 text-xs ${isOpen ? 'va-btn-dark' : 'va-btn-primary'}`}
+          className={`va-btn min-h-12 max-w-full flex-wrap justify-center px-3 text-xs sm:px-4 ${isOpen ? 'va-btn-dark' : 'va-btn-primary'}`}
           title="Abrir painel menor de tarefas e missões (60% da tela)"
         >
           <span className="text-base">📋</span>
