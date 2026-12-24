@@ -66,7 +66,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
           <div className="bg-[#FFFDF9] border-2 border-[#33261D] px-2.5 py-1 rounded-xl shadow-xs flex items-center gap-1.5 shrink-0">
             <span className="text-sm">📜</span>
             <span className="text-[11px] font-bold text-stone-600">Conhecimento:</span>
-            <span className="font-display font-extrabold text-sm text-purple-900">
+            <span className="font-display font-extrabold text-sm text-[#3D4A52]">
               {Math.floor(resources.knowledge)} pts
             </span>
           </div>
@@ -110,7 +110,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                       Progresso da Era: {unlockedInThisEra}/{techs.length}
                     </span>
                     {allUnlockedInEra && (
-                      <span className="flex items-center gap-1 text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full text-[11px]">
+                      <span className="flex items-center gap-1 text-[#46543C] bg-[#E7EADF] border border-[#A9B89A] px-2 py-0.5 rounded-full text-[11px]">
                         <Award size={12} /> Dominada
                       </span>
                     )}
@@ -128,9 +128,9 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                         key={tech.id}
                         className={`border-2 rounded-xl p-3.5 flex flex-col justify-between transition-all ${
                           tech.unlocked
-                            ? 'bg-emerald-50/80 border-emerald-400 shadow-xs'
+                            ? 'bg-[#EEF0E8]/80 border-[#8A9A7B] shadow-xs'
                             : affordable
-                            ? 'bg-[#FFFBF5] border-amber-500 shadow-sm ring-2 ring-amber-300/60'
+                            ? 'bg-[#FFFBF5] border-[#C9A227] shadow-sm ring-2 ring-[#E0C078]/60'
                             : prereqsMet
                             ? 'bg-[#FFFDF9] border-[#33261D]/40'
                             : 'bg-stone-100 border-stone-300 opacity-70'
@@ -147,7 +147,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                             </div>
 
                             {tech.unlocked && (
-                              <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                              <span className="w-6 h-6 rounded-full bg-[#6B7D57] text-white flex items-center justify-center shrink-0">
                                 <Check size={14} />
                               </span>
                             )}
@@ -165,7 +165,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                           {/* Effect Banner */}
                           <div className="bg-[#F8EFE2] rounded-lg p-1.5 border border-[#33261D]/15 mb-3">
                             <p className="text-[11px] font-bold text-amber-900 flex items-start gap-1">
-                              <Sparkles size={12} className="text-amber-600 shrink-0 mt-0.5" />
+                              <Sparkles size={12} className="text-[#A87B1F] shrink-0 mt-0.5" />
                               <span>{tech.effectDescription}</span>
                             </p>
                           </div>
@@ -196,7 +196,7 @@ export const TechTreeModal: React.FC<TechTreeModalProps> = ({
                           )}
 
                           {tech.unlocked && (
-                            <span className="text-xs font-bold text-emerald-700 italic">
+                            <span className="text-xs font-bold text-[#55684A] italic">
                               Descoberta
                             </span>
                           )}

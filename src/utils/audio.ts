@@ -20,6 +20,13 @@ class SoundManager {
     lfo: OscillatorNode;
   } | null = null;
   private droneNodes: { oscs: OscillatorNode[]; gain: GainNode } | null = null;
+  // Estalo da fogueira (atmosfera): chiado grave de brasa em loop +
+  // estalinhos aleatórios agendados no tick. Só soa com a fogueira
+  // acesa; o volume sobe um pouco à noite, quando o resto cala.
+  private campfireLit = false;
+  private noiseBuffer: AudioBuffer | null = null;
+  private crackleNodes: { source: AudioBufferSourceNode; gain: GainNode } | null =
+    null;
 
   constructor() {
     // AudioContext will be initialized on first user interaction
@@ -50,6 +57,25 @@ class SoundManager {
     this.gameHour = hour;
   }
 
+  /** A fogueira está acesa? Controla o estalo de brasa no ambiente. */
+  public setCampfireLit(lit: boolean) {
+    this.campfireLit = lit;
+    if (this.crackleNodes && this.ctx) {
+      const target = lit ? this.crackleLevel() : 0;
+      this.crackleNodes.gain.gain.setTargetAtTime(
+        target,
+        this.ctx.currentTime,
+        0.8
+      );
+    }
+  }
+
+  /** Nível do chiado da brasa: discreto de dia, um pouco mais à noite. */
+  private crackleLevel(): number {
+    const isNight = this.gameHour >= 19.5 || this.gameHour < 5.5;
+    return isNight ? 0.02 : 0.011;
+  }
+
   /** Começa a música de fundo e os sons ambiente (vento, pássaros). */
   public startAmbience() {
     if (this.ambienceStarted) return;
@@ -74,6 +100,7 @@ class SoundManager {
     const noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const noiseData = noiseBuffer.getChannelData(0);
     for (let i = 0; i < noiseData.length; i++) noiseData[i] = Math.random() * 2 - 1;
+    this.noiseBuffer = noiseBuffer;
     const windSource = ctx.createBufferSource();
     windSource.buffer = noiseBuffer;
     windSource.loop = true;
@@ -111,6 +138,24 @@ class SoundManager {
     });
     this.droneNodes = { oscs: droneOscs, gain: droneGain };
 
+    // Brasa da fogueira: o mesmo ruído por um filtro mais fechado,
+    // bem baixo. O ganho só abre com a fogueira acesa
+    // (setCampfireLit); os estalinhos vêm do tick.
+    const crackleSource = ctx.createBufferSource();
+    crackleSource.buffer = noiseBuffer;
+    crackleSource.loop = true;
+    crackleSource.playbackRate.value = 0.5;
+    const crackleFilter = ctx.createBiquadFilter();
+    crackleFilter.type = 'lowpass';
+    crackleFilter.frequency.value = 420;
+    const crackleGain = ctx.createGain();
+    crackleGain.gain.value = this.campfireLit ? this.crackleLevel() : 0;
+    crackleSource.connect(crackleFilter);
+    crackleFilter.connect(crackleGain);
+    crackleGain.connect(ctx.destination);
+    crackleSource.start(now);
+    this.crackleNodes = { source: crackleSource, gain: crackleGain };
+
     // Agendador: melodia pentatônica esparsa, acorde a cada ~15 s e
     // pássaros (de dia) ou coruja (à noite).
     this.musicTimer = window.setInterval(() => this.ambienceTick(), 2500);
@@ -140,6 +185,15 @@ class SoundManager {
       });
       this.droneNodes = null;
     }
+    if (this.crackleNodes) {
+      try {
+        this.crackleNodes.source.stop();
+      } catch {
+        // Já parado.
+      }
+      this.crackleNodes = null;
+    }
+    this.noiseBuffer = null;
   }
 
   private ambienceTick() {
@@ -187,10 +241,75 @@ class SoundManager {
       });
     }
 
-    // Pássaros de dia; coruja rara à noite.
+    // Pássaros de dia; coruja rara e grilos à noite.
     const isDay = this.gameHour >= 6 && this.gameHour < 19;
     if (isDay && Math.random() < 0.35) this.playBirdChirp(now);
     else if (!isDay && Math.random() < 0.06) this.playOwlHoot(now);
+    const isNight = this.gameHour >= 19.5 || this.gameHour < 5.5;
+    if (isNight && Math.random() < 0.55) this.playCrickets(now);
+
+    // Estalinhos da fogueira acesa, espalhados até o próximo tick;
+    // e o chiado da brasa acompanha dia/noite.
+    if (this.campfireLit) {
+      const pops = 2 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < pops; i++) {
+        this.playCracklePop(now + Math.random() * 2.4);
+      }
+      if (this.crackleNodes) {
+        this.crackleNodes.gain.gain.setTargetAtTime(
+          this.crackleLevel(),
+          now,
+          1.5
+        );
+      }
+    }
+  }
+
+  /** Um estalinho de lenha: rajada curtíssima de ruído filtrado. */
+  private playCracklePop(at: number) {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const source = ctx.createBufferSource();
+    source.buffer = this.noiseBuffer;
+    source.playbackRate.value = 0.7 + Math.random() * 0.9;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 700 + Math.random() * 1900;
+    filter.Q.value = 8;
+    const gain = ctx.createGain();
+    const peak = 0.015 + Math.random() * 0.03;
+    gain.gain.setValueAtTime(peak, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.04 + Math.random() * 0.05);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(at, Math.random() * 1.5, 0.12);
+  }
+
+  /** Grilos da noite: trenzinho de pulsos agudos, bem baixo. */
+  private playCrickets(now: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const voices = Math.random() < 0.4 ? 2 : 1;
+    for (let v = 0; v < voices; v++) {
+      const base = 4300 + Math.random() * 600 + v * 320;
+      const pulses = 3 + Math.floor(Math.random() * 4);
+      const start = now + v * 0.18 + Math.random() * 0.3;
+      for (let i = 0; i < pulses; i++) {
+        const t = start + i * 0.1;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = base;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(v === 0 ? 0.014 : 0.008, t + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.06);
+      }
+    }
   }
 
   private playBirdChirp(now: number) {

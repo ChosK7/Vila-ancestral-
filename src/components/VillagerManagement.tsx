@@ -18,11 +18,11 @@ const JOBS_CONFIG: {
   color: string;
   unlockedEra: number;
 }[] = [
-  { id: 'farmer', label: 'Agricultor', icon: '🌾', desc: 'Ceifa trigo nas lavouras (+6 Trigo)', color: 'bg-amber-100 border-amber-400 text-amber-900', unlockedEra: 1 },
-  { id: 'lumberjack', label: 'Lenhador', icon: '🪵', desc: 'Derruba troncos nas margens (+5 Madeira)', color: 'bg-emerald-100 border-emerald-400 text-emerald-900', unlockedEra: 1 },
+  { id: 'farmer', label: 'Agricultor', icon: '🌾', desc: 'Ceifa trigo nas lavouras (+6 Trigo)', color: 'bg-amber-100 border-[#D4A843] text-amber-900', unlockedEra: 1 },
+  { id: 'lumberjack', label: 'Lenhador', icon: '🪵', desc: 'Derruba troncos nas margens (+5 Madeira)', color: 'bg-[#E7EADF] border-[#8A9A7B] text-[#3D2F1F]', unlockedEra: 1 },
   { id: 'quarryman', label: 'Pedreiro', icon: '🪨', desc: 'Extrai pedras de campo e calcário (+4 Pedra)', color: 'bg-stone-200 border-stone-400 text-stone-900', unlockedEra: 1 },
   { id: 'potter', label: 'Oleiro', icon: '🧱', desc: 'Coleta argila e molda tijolos (+4 Argila)', color: 'bg-orange-100 border-orange-400 text-orange-900', unlockedEra: 2 },
-  { id: 'elder', label: 'Ancião', icon: '📜', desc: 'Estuda estrelas e grava tábuas (+3 Saber)', color: 'bg-purple-100 border-purple-400 text-purple-900', unlockedEra: 1 },
+  { id: 'elder', label: 'Ancião', icon: '📜', desc: 'Estuda estrelas e grava tábuas (+3 Saber)', color: 'bg-purple-100 border-[#9AB0BC] text-[#3D4A52]', unlockedEra: 1 },
   { id: 'guard', label: 'Guarda', icon: '🛡️', desc: 'Vigia os celeiros com lança (+15 Defesa)', color: 'bg-blue-100 border-blue-400 text-blue-900', unlockedEra: 2 },
   { id: 'builder', label: 'Construtor', icon: '🏗️', desc: 'Acelera obras civis e monumentos', color: 'bg-yellow-100 border-yellow-500 text-yellow-900', unlockedEra: 1 },
   { id: 'idle', label: 'Descansando', icon: '💤', desc: 'Sem tarefa designada', color: 'bg-gray-100 border-gray-300 text-gray-700', unlockedEra: 1 },
@@ -201,8 +201,8 @@ export const VillagerManagement: React.FC<VillagerManagementProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 text-[10px] text-stone-500 mt-0.5">
-                      <span className="flex items-center gap-0.5 text-emerald-700 font-bold">
-                        <Heart size={10} className="fill-emerald-500 text-emerald-600" />
+                      <span className="flex items-center gap-0.5 text-[#55684A] font-bold">
+                        <Heart size={10} className="fill-[#7A8B6F] text-[#6B7D57]" />
                         {vil.morale}%
                       </span>
                       <span>·</span>

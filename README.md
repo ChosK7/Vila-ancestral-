@@ -12,7 +12,7 @@ A vitória é construir o Grande Zigurate.
 - Pesquise tecnologias para avançar de era.
 - Sobreviva a eventos aleatórios e às estações.
 
-Regras de tempo: 1 dia de jogo dura 15 minutos reais. Há refeições às 6h, 12h e 19h30, estações de 20 dias e ciclo dia/noite. O progresso é salvo no navegador, em `localStorage`.
+Regras de tempo: 1 dia de jogo dura 3 minutos reais. Há refeições às 6h, 12h e 19h30, estações de 20 dias e ciclo dia/noite. O progresso é salvo no navegador, em `localStorage`.
 
 São 4 eras, 8 tipos de trabalho, 13 construções, 12 tecnologias e 7 eventos aleatórios.
 

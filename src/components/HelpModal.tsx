@@ -49,6 +49,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, onBack })
             <ul className="list-disc list-inside space-y-1 pl-1">
               <li>Cada aldeão ativo consome <strong>1 unidade de Trigo</strong>. Se a comida acabar, a moral despenca e há perigo de fome!</li>
               <li>Designar mais agricultores garante excedentes para sustentar novos trabalhadores.</li>
+              <li>Um dia de jogo dura <strong>3 minutos reais</strong>. À noite, o botão <em>"Manter a fogueira alta"</em> acelera o relógio 3x até amanhecer, custando madeiras conforme o nível da vila (2 no nível 1, +1 por nível).</li>
             </ul>
           </div>
 
@@ -67,7 +68,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, onBack })
 
           <div className="bg-[#FFFDF9] border-2 border-[#33261D]/20 rounded-xl p-3.5 space-y-2">
             <h4 className="font-bold text-sm text-stone-900 flex items-center gap-1.5">
-              <Sparkles size={16} className="text-purple-700" /> 3. Árvore Tecnológica & Evolução das Eras
+              <Sparkles size={16} className="text-[#5A6B78]" /> 3. Árvore Tecnológica & Evolução das Eras
             </h4>
             <p>
               Designe aldeões como <strong>Anciãos</strong> para acumular pontos de Saber. Com eles, você desbloqueia:

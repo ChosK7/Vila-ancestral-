@@ -234,12 +234,12 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
             {assignedCount}/{villagers.length}
           </span>
           {idleCount > 0 && (
-            <span className="bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded-md text-[10px] font-bold animate-pulse">
+            <span className="bg-amber-100 text-amber-900 border border-[#E0C078] px-1.5 py-0.5 rounded-md text-[10px] font-bold animate-pulse">
               💤 {idleCount} Livre{idleCount > 1 ? 's' : ''}
             </span>
           )}
           {pendingMissionsCount > 0 && (
-            <span className="bg-emerald-500 text-white px-1.5 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-0.5">
+            <span className="bg-[#7A8B6F] text-white px-1.5 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-0.5">
               🎯 {pendingMissionsCount}
             </span>
           )}
@@ -275,17 +275,17 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                 <Target size={13} />
                 <span>Missões Diárias</span>
                 {pendingMissionsCount > 0 && (
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="w-2 h-2 rounded-full bg-[#7A8B6F] animate-pulse"></span>
                 )}
               </button>
             </div>
 
             {/* Village Level & XP Badge */}
-            <div className="flex items-center gap-1.5 bg-[#FAF3E7] px-2.5 py-1 rounded-xl border border-amber-300 text-xs">
+            <div className="flex items-center gap-1.5 bg-[#FAF3E7] px-2.5 py-1 rounded-xl border border-[#E0C078] text-xs">
               <span className="text-amber-800 font-bold">Nível {villageLevel}</span>
               <div className="w-16 h-2 bg-stone-200 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-amber-500 transition-all duration-300"
+                  className="h-full bg-[#C9A227] transition-all duration-300"
                   style={{ width: `${Math.min(100, (villageXP / xpToNextLevel) * 100)}%` }}
                 ></div>
               </div>
@@ -297,9 +297,9 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
 
           {/* VITALITY SUMMARY — recolhido por padrão; abre sozinho em alerta */}
           {(starvingCount > 0 || avgHealth < 50) && (
-            <div className="my-2.5 p-2 rounded-xl bg-red-50 border-2 border-red-400 flex items-center gap-1.5 text-xs">
-              <Heart size={14} className="text-red-500 animate-pulse" />
-              <strong className="text-red-700">
+            <div className="my-2.5 p-2 rounded-xl bg-[#F6E3D8] border-2 border-[#C97A5E] flex items-center gap-1.5 text-xs">
+              <Heart size={14} className="text-[#B0563A] animate-pulse" />
+              <strong className="text-[#8F3D28]">
                 {starvingCount > 0
                   ? `⚠️ ${starvingCount} ${starvingCount === 1 ? 'aldeão com fome!' : 'aldeões com fome!'}`
                   : `Vida média baixa: ${avgHealth}/100`}
@@ -316,14 +316,14 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
           {showDetails && (
             <div className="my-2.5 p-2 rounded-xl bg-[#FFFBF5] border-2 border-[#33261D]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-1.5">
-                <Heart size={14} className={avgHealth < 50 ? 'text-red-500 animate-pulse' : 'text-rose-600'} />
+                <Heart size={14} className={avgHealth < 50 ? 'text-[#B0563A] animate-pulse' : 'text-rose-600'} />
                 <span className="font-semibold text-stone-700">Vida Média:</span>
                 <strong className="font-mono text-stone-900">{avgHealth}/100</strong>
               </div>
               <div className="flex items-center gap-1.5">
                 <Wheat size={14} className="text-amber-700" />
                 <span className="font-semibold text-stone-700">Alimentação:</span>
-                <strong className={`font-mono ${starvingCount > 0 ? 'text-red-600 font-black' : 'text-emerald-800'}`}>
+                <strong className={`font-mono ${starvingCount > 0 ? 'text-[#A84A32] font-black' : 'text-[#46543C]'}`}>
                   {starvingCount > 0 ? `⚠️ ${starvingCount} com fome!` : 'Saciados'}
                 </strong>
                 <span className="text-[10px] text-stone-500">(-{rates.foodConsumed} 🌾/turno)</span>
@@ -360,12 +360,12 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                   onClick={onToggleAutoAssign}
                   className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-bold transition-colors ${
                     autoAssignIdle
-                      ? 'bg-emerald-100 border-emerald-500 text-emerald-900'
+                      ? 'bg-[#E7EADF] border-[#7A8B6F] text-[#3D2F1F]'
                       : 'bg-stone-100 border-stone-300 text-stone-600'
                   }`}
                   title="Aldeões livres são alocados automaticamente na maior necessidade"
                 >
-                  <Zap size={11} className={autoAssignIdle ? 'text-emerald-700' : 'text-stone-400'} />
+                  <Zap size={11} className={autoAssignIdle ? 'text-[#55684A]' : 'text-stone-400'} />
                   <span>Auto-alocar Ociosos: <strong>{autoAssignIdle ? 'SIM' : 'NÃO'}</strong></span>
                 </button>
 
@@ -420,7 +420,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                               {task.badge}
                             </span>
                             {!isUnlocked && (
-                              <span className="text-[9px] font-bold text-amber-900 bg-amber-100 px-1 py-0.2 rounded border border-amber-300 flex items-center gap-0.5">
+                              <span className="text-[9px] font-bold text-amber-900 bg-amber-100 px-1 py-0.2 rounded border border-[#E0C078] flex items-center gap-0.5">
                                 <Lock size={9} /> Bloqueado
                               </span>
                             )}
@@ -449,7 +449,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                                 onRemoveTaskVillager(task.job);
                               }}
                               disabled={count <= 0}
-                              className="w-6 h-6 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] hover:bg-red-50 text-stone-800 hover:text-red-700 font-black text-xs flex items-center justify-center disabled:opacity-25 transition-all cursor-pointer"
+                              className="w-6 h-6 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] hover:bg-[#F6E3D8] text-stone-800 hover:text-[#8F3D28] font-black text-xs flex items-center justify-center disabled:opacity-25 transition-all cursor-pointer"
                               title={`Remover 1 aldeão de ${task.title}`}
                             >
                               <Minus size={12} />
@@ -510,7 +510,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
           {/* TAB 2: DAILY MISSIONS */}
           {activeTab === 'missions' && (
             <div className="flex flex-col gap-2.5">
-              <div className="bg-[#FAF3E7] p-2 rounded-xl border border-amber-300 text-xs text-stone-700">
+              <div className="bg-[#FAF3E7] p-2 rounded-xl border border-[#E0C078] text-xs text-stone-700">
                 <p className="font-bold text-amber-900 flex items-center gap-1">
                   <Target size={14} /> Missões da Vila
                 </p>
@@ -522,16 +522,18 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
               {/* Abertura (Fase 4): a primeira fogueira fica aqui até ser
                   acesa — o aviso do topo pode ser dispensado, a missão não. */}
               {!gameState.campfireLit && (
-                <div className="p-2.5 rounded-xl border-2 border-amber-600 bg-amber-50/90 flex flex-col gap-1.5">
+                <div className="p-2.5 rounded-xl border-2 border-[#A87B1F] bg-amber-50/90 flex flex-col gap-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h4 className="font-display font-black text-xs text-stone-900 leading-tight">
                         🔥 Acenda a Primeira Fogueira
                       </h4>
                       <p className="text-[11px] text-stone-600 mt-0.5">
-                        Recolha {CAMPFIRE_WOOD_COST} madeiras — toque numa pilha
-                        de madeira ou num arbusto — e acenda o fogo antes das
-                        21:30. Sem ele, as trevas da primeira noite os tragam.
+                        Recolha {CAMPFIRE_WOOD_COST} madeiras — os aldeões já
+                        recolhem as pilhas sozinhos; toque numa pilha para
+                        priorizar ou num arbusto para limpar a área — e
+                        acenda o fogo antes das 21:30. Sem ele, as trevas da
+                        primeira noite os tragam.
                       </p>
                     </div>
                     <span className="text-[10px] font-mono font-bold text-stone-500">
@@ -540,7 +542,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                   </div>
                   <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-amber-500 transition-all duration-300"
+                      className="h-full bg-[#C9A227] transition-all duration-300"
                       style={{ width: `${Math.min(100, (resources.wood / CAMPFIRE_WOOD_COST) * 100)}%` }}
                     ></div>
                   </div>
@@ -550,7 +552,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                       onLightCampfire?.();
                     }}
                     disabled={resources.wood < CAMPFIRE_WOOD_COST}
-                    className="mt-0.5 px-3 py-1.5 rounded-lg bg-amber-500 text-[#2B1A12] font-display font-black text-xs hover:bg-amber-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    className="mt-0.5 px-3 py-1.5 rounded-lg bg-[#C9A227] text-[#2B1A12] font-display font-black text-xs hover:bg-[#D4A843] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     Acender Fogueira ({CAMPFIRE_WOOD_COST} madeiras)
                   </button>
@@ -567,7 +569,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                       mission.claimed
                         ? 'border-stone-300 bg-stone-100/80 opacity-60'
                         : isReadyToClaim
-                        ? 'border-emerald-600 bg-emerald-50/80 ring-2 ring-emerald-400'
+                        ? 'border-[#6B7D57] bg-[#EEF0E8]/80 ring-2 ring-[#8A9A7B]'
                         : 'border-[#33261D] bg-[#FFFDF9]'
                     }`}
                   >
@@ -591,12 +593,12 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                             audio.playFanfare();
                             onClaimMissionReward(mission.id);
                           }}
-                          className="px-2.5 py-1 rounded-lg border-2 border-emerald-700 bg-emerald-600 hover:bg-emerald-500 text-white font-display font-black text-xs cursor-pointer shadow-xs animate-pulse"
+                          className="px-2.5 py-1 rounded-lg border-2 border-[#55684A] bg-[#6B7D57] hover:bg-[#7A8B6F] text-white font-display font-black text-xs cursor-pointer shadow-xs animate-pulse"
                         >
                           Coletar!
                         </button>
                       ) : mission.claimed ? (
-                        <span className="text-xs text-emerald-700 font-bold">✓ Coletado</span>
+                        <span className="text-xs text-[#55684A] font-bold">✓ Coletado</span>
                       ) : (
                         <span className="text-[10px] font-mono font-bold text-stone-400">
                           {Math.min(mission.target, Math.floor(mission.progress))}/{mission.target}
@@ -618,7 +620,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
 
                     <div className="flex items-center justify-between text-[10px] text-stone-500">
                       <span>Recompensa: <strong className="text-[#78350F]">{mission.rewardText}</strong></span>
-                      <span className="font-bold text-emerald-800">+{mission.rewardXP} XP</span>
+                      <span className="font-bold text-[#46543C]">+{mission.rewardXP} XP</span>
                     </div>
                   </div>
                 );

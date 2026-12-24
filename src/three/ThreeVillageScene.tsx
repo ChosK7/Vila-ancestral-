@@ -20,6 +20,7 @@ import {
   createZigguratMesh,
 } from './buildingMeshes';
 import { audio } from '../utils/audio';
+import { EARTH, getToonGradientMap } from './style';
 import {
   getTerrainHeight,
   createBorderForestGroup,
@@ -37,7 +38,28 @@ import {
   X,
 } from 'lucide-react';
 import { decimalToTimeString, timeStringToDecimal } from '../game/ScheduleSystem';
+import {
+  getWorkGesturePose,
+  isBranchHeld,
+  JOB_WORK_GESTURE,
+  WorkGesturePose,
+} from './workGestures';
+import { WORK_GATHER_YIELD } from '../game/ResourceSystem';
+import { needsCampfireWood } from '../game/OpeningSystem';
 import { hasSeenHints, markHintsSeen } from '../utils/hints';
+import {
+  campfireFlicker,
+  collectSwayTrees,
+  createCampfireFx,
+  createDustMotes,
+  createFireflies,
+  getDarknessFactor,
+  getDirectionalShadowIntensity,
+  getFogDensity,
+  getNightEyeOpenness,
+  getSeasonTint,
+  updateSwayTrees,
+} from './atmosphere';
 
 interface ThreeVillageSceneProps {
   gameState: GameState;
@@ -52,7 +74,6 @@ export type TimeOfDay = 'day' | 'sunset' | 'night' | 'dawn';
 interface LightingPreset {
   skyColor: THREE.Color;
   fogColor: THREE.Color;
-  fogDensity: number;
   ambientColor: THREE.Color;
   ambientIntensity: number;
   sunColor: THREE.Color;
@@ -60,68 +81,73 @@ interface LightingPreset {
   sunPos: THREE.Vector3;
   groundColor: THREE.Color;
   campfireLightIntensity: number;
-  starsOpacity: number;
   moonOpacity: number;
 }
 
 const LIGHTING_PRESETS: Record<TimeOfDay, LightingPreset> = {
+  // A densidade da névoa e a força da sombra direcional não moram
+  // nos presets: são contínuas com o fator de escuridão
+  // (atmosphere.ts), para o entardecer fechar sem degrau. A tinta
+  // sazonal também entra por cima destes alvos, discreta.
   day: {
-    skyColor: new THREE.Color(0xdce7eb),
-    fogColor: new THREE.Color(0xdce7eb),
-    fogDensity: 0.022,
+    // Céu azul empoeirado das referências (não azul claro frio)
+    skyColor: new THREE.Color(0x9fb4bd),
+    fogColor: new THREE.Color(0x9fb4bd),
     ambientColor: new THREE.Color(0xfef3c7),
     ambientIntensity: 0.95,
     sunColor: new THREE.Color(0xffedd5),
     sunIntensity: 1.65,
     sunPos: new THREE.Vector3(15, 25, 15),
-    groundColor: new THREE.Color(0xdec69a),
+    groundColor: new THREE.Color(0xd9c49a),
     campfireLightIntensity: 1.2,
-    starsOpacity: 0.0,
     moonOpacity: 0.0,
   },
   sunset: {
-    skyColor: new THREE.Color(0xeb8e55),
-    fogColor: new THREE.Color(0xf5a575),
-    fogDensity: 0.024,
-    ambientColor: new THREE.Color(0xfde047),
-    ambientIntensity: 0.65,
-    sunColor: new THREE.Color(0xf97316),
-    sunIntensity: 1.35,
+    // Pôr do sol suave: o terracota saturado lavava a cena inteira de
+    // laranja (névoa + céu + sol todos laranja) e apagava as cores
+    // distintas da paleta — no vídeo do Carlos, às 17:48, tudo virou
+    // um banho laranja monocromático, nada parecido com as referências,
+    // que mantêm céu claro e cores distintas mesmo na luz quente.
+    // Agora o céu é pêssego pálido, a névoa é creme claro e menos
+    // densa, e o sol é dourado suave: o calor do entardecer fica, mas
+    // o trigo, a sálvia, as túnicas e o céu continuam distinguíveis.
+    skyColor: new THREE.Color(0xe9c9a0),
+    fogColor: new THREE.Color(0xe8d3b8),
+    ambientColor: new THREE.Color(0xf5e0b8),
+    ambientIntensity: 0.7,
+    sunColor: new THREE.Color(0xe8b878),
+    sunIntensity: 1.15,
     sunPos: new THREE.Vector3(26, 11, -12),
-    groundColor: new THREE.Color(0xd9a26c),
+    groundColor: new THREE.Color(0xd9c49a),
     campfireLightIntensity: 2.2,
-    starsOpacity: 0.25,
     moonOpacity: 0.35,
   },
   night: {
-    // Noite azulada, mas com luz mínima para a vila continuar visível
-    // (antes ficava quase preta no celular). Um pouco mais de luar
-    // para os aldeões não virarem só silhuetas.
-    skyColor: new THREE.Color(0x1e293b),
-    fogColor: new THREE.Color(0x273449),
-    fogDensity: 0.022,
-    ambientColor: new THREE.Color(0x2c3a5e),
+    // Noite em breu marrom (umbra), não azulada: mantém o terror e a
+    // vila legível, com luar quente pálido. Os olhos vermelhos e a
+    // fogueira continuam sendo o foco no escuro.
+    skyColor: new THREE.Color(0x26211b),
+    fogColor: new THREE.Color(0x2e2822),
+    ambientColor: new THREE.Color(0x3a332a),
     ambientIntensity: 0.7,
-    sunColor: new THREE.Color(0x60a5fa), // luar azulado límpido
+    sunColor: new THREE.Color(0xd8c9a3), // luar quente pálido
     sunIntensity: 0.85,
     sunPos: new THREE.Vector3(-18, 26, -18),
     groundColor: new THREE.Color(0x6b5d4c),
     campfireLightIntensity: 3.8, // fogueira brilhando intensamente no escuro!
-    starsOpacity: 0.92,
     moonOpacity: 1.0,
   },
   dawn: {
-    skyColor: new THREE.Color(0xc084fc),
-    fogColor: new THREE.Color(0xedd5f5),
-    fogDensity: 0.024,
+    // Amanhecer rosa empoeirado (o roxo vivo virou rosa de terra)
+    skyColor: new THREE.Color(0xd9a08a),
+    fogColor: new THREE.Color(0xe8d3c0),
     ambientColor: new THREE.Color(0xfef3c7),
     ambientIntensity: 0.72,
-    sunColor: new THREE.Color(0xfde047),
+    sunColor: new THREE.Color(0xf2c078),
     sunIntensity: 1.25,
     sunPos: new THREE.Vector3(-22, 12, 16),
     groundColor: new THREE.Color(0xcbb88b),
     campfireLightIntensity: 1.6,
-    starsOpacity: 0.15,
     moonOpacity: 0.15,
   },
 };
@@ -149,20 +175,51 @@ export interface Collectable {
 }
 
 /**
- * Posições fixas das pilhas de madeira caída. Todas ficam longe das
- * instalações (mais de 3,5 de qualquer centro) e dentro da vista inicial.
+ * Posições fixas das pilhas de madeira caída, ao redor da clareira.
+ * As duas antigas posições em relevo alto — (-1,5; 8,5), com 0,61 de
+ * altura, e (-9; -9), com 0,55 — foram deslocadas para terreno baixo
+ * e alcançável. O alvo da coleta também usa a altura do terreno (ver
+ * startCollectTask), para nenhuma pilha/arbusto ficar inalcançável
+ * por diferença de altura.
  */
 export const WOOD_PILE_POSITIONS: { x: number; z: number }[] = [
   { x: 9.5, z: 0.5 },
   { x: -9.5, z: 1.0 },
   { x: 0.5, z: -8.5 },
-  { x: -1.5, z: 8.5 },
+  { x: -3.0, z: 5.25 },
   { x: 9.0, z: -8.0 },
-  { x: -9.0, z: -9.0 },
+  { x: -4.5, z: -11.0 },
 ];
 
 export const WOOD_PILE_AMOUNT = 2;
 export const SHRUB_CLEAR_AMOUNT = 1;
+
+/**
+ * Orientação do aldeão: a frente do rig é +Z (olhos em z positivo e
+ * coque em z negativo em characterMesh.ts). Portanto, para encarar um
+ * alvo, o yaw da raiz é atan2(dx, dz) — nesta ordem. Usar atan2(dz, dx)
+ * ou deixar a rotação herdada da caminhada faz o corpo parar de costas
+ * para a fogueira/refeição, com a touca virada para o fogo.
+ */
+export function getFacingRotation(
+  from: { x: number; z: number },
+  to: { x: number; z: number }
+): number {
+  return Math.atan2(to.x - from.x, to.z - from.z);
+}
+
+/** Interpola yaw pelo menor arco, sem girar 350° para virar 10°. */
+export function lerpFacingRotation(
+  current: number,
+  target: number,
+  alpha: number
+): number {
+  const delta = Math.atan2(
+    Math.sin(target - current),
+    Math.cos(target - current)
+  );
+  return current + delta * alpha;
+}
 
 /**
  * Setores naturais fixos (Fase 4): bosque, pedreira e argila são o
@@ -201,8 +258,9 @@ export const NIGHT_EYE_POSITIONS: { x: number; z: number }[] = [
 
 /**
  * Coleta (Fase 4): a designada pelo jogador rende o total (pilha +2,
- * arbusto +1); a autônoma — o aldeão ocioso que vai sozinho — rende
- * sempre +1 e demora o dobro. Designar vale a pena.
+ * arbusto +1); a autônoma rende sempre +1 e demora o dobro. Clicar
+ * numa pilha prioriza aquela coleta; clicar num arbusto é limpar a
+ * área. Arbusto nunca é alvo autônomo.
  */
 export const getCollectYield = (
   kind: 'woodPile' | 'shrub',
@@ -211,6 +269,36 @@ export const getCollectYield = (
   if (autonomous) return 1;
   return kind === 'woodPile' ? WOOD_PILE_AMOUNT : SHRUB_CLEAR_AMOUNT;
 };
+
+/**
+ * Alvo da coleta autônoma: somente a pilha de madeira livre mais
+ * próxima. Arbustos ficam fora — removê-los é decisão do jogador,
+ * clicando para limpar a área. Pilhas já designadas a outro aldeão
+ * ou na fila também ficam fora, para os dois não irem à mesma pilha.
+ */
+export function selectAutonomousWoodPile<
+  T extends { id: string; kind: 'woodPile' | 'shrub'; x: number; z: number },
+>(
+  collectables: readonly T[],
+  position: { x: number; z: number },
+  unavailableIds: ReadonlySet<string> = new Set()
+): T | null {
+  let nearest: T | null = null;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+  for (const collectable of collectables) {
+    if (collectable.kind !== 'woodPile') continue;
+    if (unavailableIds.has(collectable.id)) continue;
+    const distance = Math.hypot(
+      collectable.x - position.x,
+      collectable.z - position.z
+    );
+    if (distance < nearestDistance) {
+      nearest = collectable;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
 
 /** Balão de susto ❗ (bolha branca com a exclamação) para acordar assustado. */
 let wakeBubbleTexture: THREE.Texture | null = null;
@@ -279,24 +367,34 @@ const getChatBubbleTexture = (): THREE.Texture => {
   return chatBubbleTexture;
 };
 
-/** Textura de brilho vermelho (núcleo quente que some nas bordas) para os olhos da noite. */
-let redGlowTexture: THREE.Texture | null = null;
-const getRedGlowTexture = (): THREE.Texture => {
-  if (redGlowTexture) return redGlowTexture;
+/**
+ * Textura do PAR de olhos vermelhos (dois núcleos quentes com vão
+ * escuro entre eles) para os olhos da noite. Um sprite só por par:
+ * com dois sprites deslocados no eixo X do mundo, a separação
+ * projetada colapsava conforme o ângulo da câmera e o par virava
+ * um borrão vermelho único. Na textura, o par lê como par de
+ * qualquer ângulo, com espaçamento e tamanho sempre iguais.
+ */
+let nightEyePairTexture: THREE.Texture | null = null;
+const getNightEyePairTexture = (): THREE.Texture => {
+  if (nightEyePairTexture) return nightEyePairTexture;
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
+  canvas.width = 128;
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    gradient.addColorStop(0, 'rgba(255,255,255,1)');
-    gradient.addColorStop(0.35, 'rgba(255,120,120,0.9)');
-    gradient.addColorStop(1, 'rgba(255,0,0,0)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 64, 64);
+    for (const cx of [34, 94]) {
+      const gradient = ctx.createRadialGradient(cx, 32, 1, cx, 32, 17);
+      gradient.addColorStop(0, 'rgba(255,235,220,1)');
+      gradient.addColorStop(0.3, 'rgba(255,90,70,0.95)');
+      gradient.addColorStop(0.65, 'rgba(220,40,30,0.45)');
+      gradient.addColorStop(1, 'rgba(200,20,20,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 128, 64);
+    }
   }
-  redGlowTexture = new THREE.CanvasTexture(canvas);
-  return redGlowTexture;
+  nightEyePairTexture = new THREE.CanvasTexture(canvas);
+  return nightEyePairTexture;
 };
 
 interface VillagerAgent {
@@ -333,6 +431,8 @@ interface VillagerAgent {
   /** Tempo desde que começou a acordar. */
   wakeTimer: number;
   workTimer: number;
+  /** Ponto para o qual o gesto de trabalho é dirigido (árvore, pedra...). */
+  workFaceTarget: THREE.Vector3 | null;
   speed: number;
   idleAction: IdleActionType;
   idleTimer: number;
@@ -340,6 +440,39 @@ interface VillagerAgent {
   idleSitTransition: number;
   idleLookAngle: number;
   idleSeed: number;
+}
+
+/** Volta o rig à pose neutra (sem gesto de trabalho pendurado). */
+function resetWorkPose(rig: CharacterRig): void {
+  rig.body.rotation.set(0, 0, 0);
+  rig.head.rotation.set(0, 0, 0);
+  rig.leftArm.rotation.z = 0;
+  rig.rightArm.rotation.z = 0;
+  rig.leftForearm.rotation.x = -0.28;
+  rig.rightForearm.rotation.x = -0.28;
+  rig.branchCarry.visible = false;
+}
+
+/** Aplica uma pose de gesto de trabalho ao rig. */
+function applyWorkGesturePose(rig: CharacterRig, pose: WorkGesturePose, baseY = 0): void {
+  rig.body.rotation.x = pose.bodyPitch;
+  rig.body.rotation.y = pose.bodyYaw;
+  rig.body.rotation.z = 0;
+  rig.head.rotation.x = pose.headPitch;
+  rig.head.rotation.y = pose.headYaw;
+  rig.head.rotation.z = 0;
+  rig.head.position.y = 1.35;
+  rig.root.position.y = baseY + pose.rootDip;
+  rig.leftArm.rotation.x = pose.leftArmPitch;
+  rig.rightArm.rotation.x = pose.rightArmPitch;
+  rig.leftArm.rotation.z = pose.leftArmRoll;
+  rig.rightArm.rotation.z = pose.rightArmRoll;
+  rig.leftForearm.rotation.x = pose.leftForearmPitch;
+  rig.rightForearm.rotation.x = pose.rightForearmPitch;
+  rig.leftLeg.rotation.x = pose.leftLegPitch;
+  rig.rightLeg.rotation.x = pose.rightLegPitch;
+  rig.leftLeg.rotation.z = 0;
+  rig.rightLeg.rotation.z = 0;
 }
 
 export const DEFAULT_FACILITY_CONFIGS: Record<
@@ -573,7 +706,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   const stoneGroupRef = useRef<THREE.Group | null>(null);
   const clayGroupRef = useRef<THREE.Group | null>(null);
   const wheatGroupRef = useRef<THREE.Group | null>(null);
-  const nightEyesRef = useRef<{ group: THREE.Group; material: THREE.SpriteMaterial }[]>([]);
+  const nightEyesRef = useRef<
+    { group: THREE.Group; material: THREE.SpriteMaterial; sprite: THREE.Sprite }[]
+  >([]);
   const lastChatRef = useRef(-1000);
   // Postos de trabalho construídos: só existem quando o ofício desbloqueia.
   const builderGroupRef = useRef<THREE.Group | null>(null);
@@ -588,8 +723,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   // Atmospheric Lighting & Day/Night Transition Refs
   const ambientLightRef = useRef<THREE.AmbientLight | null>(null);
   const dirLightRef = useRef<THREE.DirectionalLight | null>(null);
-  const groundMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
-  const starsPointsRef = useRef<THREE.Points | null>(null);
+  const groundMatRef = useRef<THREE.MeshToonMaterial | null>(null);
   const moonMeshRef = useRef<THREE.Mesh | null>(null);
   const currentSkyColorRef = useRef<THREE.Color>(new THREE.Color(0xdce7eb));
   const currentFogColorRef = useRef<THREE.Color>(new THREE.Color(0xdce7eb));
@@ -672,8 +806,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // Scene
     const scene = new THREE.Scene();
     sceneRef.current = scene;
-    scene.background = new THREE.Color(0xdce7eb);
-    scene.fog = new THREE.FogExp2(0xdce7eb, 0.022);
+    scene.background = new THREE.Color(0x9fb4bd);
+    scene.fog = new THREE.FogExp2(0x9fb4bd, 0.022);
 
     // Camera
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
@@ -705,6 +839,15 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     dirLight.shadow.camera.right = 20;
     dirLight.shadow.camera.top = 20;
     dirLight.shadow.camera.bottom = -20;
+    // Sem bias, o terreno ondulado gera faixas de acne de sombra;
+    // o normalBias afasta a consulta ao longo da normal e limpa as
+    // faixas sem descolar a sombra dos objetos nesta escala.
+    // A força da sombra cai à noite no loop (getDirectionalShadowIntensity):
+    // a lua não pode desenhar faixas retas pela clareira — à noite
+    // quem manda é a fogueira.
+    dirLight.shadow.bias = -0.0004;
+    dirLight.shadow.normalBias = 0.12;
+    dirLight.shadow.radius = 3;
     scene.add(dirLight);
     dirLightRef.current = dirLight;
 
@@ -713,12 +856,13 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     const posAttr = groundGeo.attributes.position;
     const colors: number[] = [];
 
-    // Precompute vertex heights and organic earthy tints
-    const colLush = new THREE.Color(0x6b8f36); // fertile farm and forest grass
-    const colDry = new THREE.Color(0xc4a162); // steppe savanna warm ochre
-    const colDirt = new THREE.Color(0xbfa070); // trodden village soil
-    const colClay = new THREE.Color(0xb5784c); // riverbank clay and moist silt
-    const colStone = new THREE.Color(0x948877); // stony ridge grey
+    // Precompute vertex heights and organic earthy tints — verde sálvia
+    // apagado no lugar do verde vivo; ocre e terracota nas demais zonas.
+    const colLush = new THREE.Color(EARTH.sage); // fertile farm and forest grass
+    const colDry = new THREE.Color(0xcbb27a); // steppe savanna warm ochre
+    const colDirt = new THREE.Color(0xc2a878); // trodden village soil
+    const colClay = new THREE.Color(EARTH.terracotta); // riverbank clay and moist silt
+    const colStone = new THREE.Color(EARTH.stoneWarm); // stony ridge warm stone
 
     for (let i = 0; i < posAttr.count; i++) {
       const vx = posAttr.getX(i);
@@ -760,9 +904,11 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     groundGeo.computeVertexNormals();
 
-    const groundMat = new THREE.MeshStandardMaterial({
+    // Terreno plano estilo ilustração: toon com as cores de vértice
+    // (o sombreamento em degraus vem do gradiente compartilhado).
+    const groundMat = new THREE.MeshToonMaterial({
       vertexColors: true,
-      roughness: 0.92,
+      gradientMap: getToonGradientMap(),
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
@@ -780,10 +926,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     scene.add(undergrowth);
     undergrowthGroupRef.current = undergrowth;
 
-    // 3. Move Facility Placement Indicator Ring
+    // 3. Move Facility Placement Indicator Ring — ocre, não âmbar vivo
     const moveRingGeo = new THREE.RingGeometry(1.4, 1.8, 32);
     const moveRingMat = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
+      color: EARTH.ochre,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.85,
@@ -794,41 +940,24 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     scene.add(moveRing);
     moveRingRef.current = moveRing;
 
-    // Night Celestial Features: Stars dome and Glowing Moon
-    const starCount = 380;
-    const starGeometry = new THREE.BufferGeometry();
-    const starPositions = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      const radius = 36 + Math.random() * 14;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(Math.random() * 0.8 + 0.15); // upper sky hemisphere
-      starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-      starPositions[i * 3 + 1] = radius * Math.cos(phi);
-      starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
-    }
-    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const starMaterial = new THREE.PointsMaterial({
-      color: 0xffffff,
-      size: 0.9,
-      transparent: true,
-      opacity: 0,
-      sizeAttenuation: true,
-    });
-    const stars = new THREE.Points(starGeometry, starMaterial);
-    stars.name = 'night_stars';
-    scene.add(stars);
-    starsPointsRef.current = stars;
-
-    // Stylized glowing Moon in night sky
+    // Sem cúpula de estrelas: a câmera isométrica olha de cima
+    // (phi até ~69° da vertical, FOV 45°) e o céu não entra no
+    // enquadramento em posição normal — a mata da borda tapa o
+    // filete de horizonte. O clima visível mora na clareira:
+    // poeira/pólen de dia, vaga-lumes e olhos vermelhos à noite.
+    // A lua fica: no nascer/pôr dela, baixa, pode aparecer entre
+    // as árvores quando a câmera baixa ao máximo.
     const moonGeo = new THREE.SphereGeometry(1.6, 16, 16);
     const moonMat = new THREE.MeshBasicMaterial({
-      color: 0xe0f2fe,
+      color: 0xf5e6c8,
       transparent: true,
       opacity: 0,
+      fog: false,
     });
     const moon = new THREE.Mesh(moonGeo, moonMat);
     moon.position.set(-22, 28, -20);
     moon.name = 'night_moon';
+    moon.raycast = () => {};
     scene.add(moon);
     moonMeshRef.current = moon;
 
@@ -884,6 +1013,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     const campfire = createCampfireMesh();
     campfire.position.set(campPos.x, getTerrainHeight(campPos.x, campPos.z), campPos.z);
     campfire.name = 'facility-campfire';
+    // Fagulhas, fumaça e brilho como filhos da fogueira: acompanham
+    // se ela for movida e somem junto enquanto não está acesa.
+    const campfireFx = createCampfireFx();
+    campfire.add(campfireFx.group);
     campfireGroupRef.current = campfire;
     scene.add(campfire);
     facilityGroupsRef.current.set('campfire', campfire);
@@ -898,8 +1031,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     facilityGroupsRef.current.set('clay', clayGroup);
 
     // 5b. Pilhas de madeira caída (Fase 4 — abertura): madeira solta no
-    // chão para a primeira fogueira. Cada pilha dá 2 madeiras quando um
-    // aldeão designado a recolhe.
+    // chão para a primeira fogueira. Os aldeões as recolhem sozinhos
+    // (+1); clicar numa pilha prioriza e rende +2.
     WOOD_PILE_POSITIONS.forEach((p, i) => {
       const pile = createWoodPileMesh();
       pile.position.set(p.x, getTerrainHeight(p.x, p.z), p.z);
@@ -917,9 +1050,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       });
     });
 
-    // 5c. Arbustos coletáveis: os arbustos do mato (nomeados em
-    // createUndergrowthVegetationGroup) podem ser limpos por um aldeão
-    // designado — cada um dá 1 madeira.
+    // 5c. Arbustos do mato (nomeados em
+    // createUndergrowthVegetationGroup): só são removidos quando o
+    // jogador clica para limpar a área — cada um dá 1 madeira de
+    // subproduto. Nunca são alvo autônomo.
     undergrowthGroupRef.current?.traverse((child) => {
       if (child instanceof THREE.Group && child.name.startsWith('collectable-shrub-')) {
         const id = child.name.replace('collectable-shrub-', 'shrub-');
@@ -974,31 +1108,43 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // Olhos na escuridão (Fase 4): pares de olhos vermelhos na mata.
     // Começam invisíveis; o loop de animação mostra um par novo a cada
     // 30 minutos de jogo a partir das 19:00.
-    const eyeTexture = getRedGlowTexture();
+    const eyeTexture = getNightEyePairTexture();
     nightEyesRef.current = NIGHT_EYE_POSITIONS.map((p, i) => {
       const pair = new THREE.Group();
-      const y = getTerrainHeight(p.x, p.z) + 1.3;
+      const y = getTerrainHeight(p.x, p.z) + 1.5;
       pair.position.set(p.x, y, p.z);
       pair.visible = false;
       const material = new THREE.SpriteMaterial({
         map: eyeTexture,
-        color: 0xef4444,
         transparent: true,
         opacity: 0.9,
         depthWrite: false,
+        // Sem névoa: a névoa noturna lavava o par até virar borrão.
+        // A oclusão por árvores continua (depthTest ligado).
+        fog: false,
       });
-      const leftEye = new THREE.Sprite(material);
-      leftEye.scale.set(0.55, 0.55, 1);
-      leftEye.position.set(-0.28, 0, 0);
-      const rightEye = new THREE.Sprite(material);
-      rightEye.scale.set(0.55, 0.55, 1);
-      rightEye.position.set(0.28, 0, 0);
-      pair.add(leftEye);
-      pair.add(rightEye);
+      const sprite = new THREE.Sprite(material);
+      sprite.scale.set(1.15, 0.55, 1);
+      sprite.raycast = () => {};
+      pair.add(sprite);
       pair.name = `night-eyes-${i}`;
       scene.add(pair);
-      return { group: pair, material };
+      return { group: pair, material, sprite };
     });
+
+    // Vida no cenário (atmosfera): vaga-lumes no anel de vegetação,
+    // poeira/pólen na luz do dia dentro da clareira e balanço leve
+    // das copas — mata da borda e bosque do lenhador.
+    // O mato rasteiro não balança: arbusto é clicável e alvo de
+    // coleta, não pode se mexer debaixo do toque.
+    const fireflies = createFireflies(getTerrainHeight);
+    scene.add(fireflies.points);
+    const dustMotes = createDustMotes(getTerrainHeight);
+    scene.add(dustMotes.points);
+    const swayTrees = collectSwayTrees([
+      ...borderForest.children,
+      ...forestGroup.children,
+    ]);
 
     // Buildings container group
     const buildingsGroup = new THREE.Group();
@@ -1019,22 +1165,32 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // Animation Loop
     let animId: number;
     let clock = new THREE.Clock();
+    // Cores e vetor de rascunho do clima, reutilizados todo frame
+    // (sem alocação por frame).
+    const tintColor = new THREE.Color();
+    const targetColor = new THREE.Color();
+    const celestialScratch = new THREE.Vector3();
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
       const delta = clock.getDelta();
       const time = clock.getElapsedTime();
 
-      // Campfire flicker animation
+      // Chama respirando: senos lentos dessincronizados, sem o
+      // tremor rápido de antes. A luz e o brilho usam a mesma
+      // tremulação (campfireFlicker), então tudo pulsa junto.
       if (campfireGroupRef.current) {
         const flame = campfireGroupRef.current.getObjectByName('flame');
         const innerFlame = campfireGroupRef.current.getObjectByName('innerFlame');
+        const breathe = campfireFlicker(time);
         if (flame) {
-          flame.scale.y = 1 + Math.sin(time * 12) * 0.18;
-          flame.rotation.y = time * 2;
+          flame.scale.y = 1 + breathe * 0.16;
+          flame.scale.x = 1 - breathe * 0.05;
+          flame.scale.z = 1 - breathe * 0.05;
+          flame.rotation.y = time * 0.6;
         }
         if (innerFlame) {
-          innerFlame.scale.y = 1 + Math.cos(time * 15) * 0.22;
+          innerFlame.scale.y = 1 + campfireFlicker(time + 0.7) * 0.2;
         }
       }
 
@@ -1043,24 +1199,38 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       const targetPreset = LIGHTING_PRESETS[targetTimeOfDay];
 
       if (targetPreset) {
+        // Clima contínuo: escuridão e tinta sazonal modulam os alvos
+        // dos presets. A tinta enfraquece à noite — o breu manda.
+        const hour = gameStateRef.current.gameHour ?? 6.0;
+        const darkness = getDarknessFactor(hour);
+        const seasonTint = getSeasonTint(gameStateRef.current.seasonIndex ?? 0);
+        tintColor.setHex(seasonTint.color);
+        const tintStrength = seasonTint.strength * (1 - darkness * 0.75);
+
         // Lerp Sky background color smoothly
-        currentSkyColorRef.current.lerp(targetPreset.skyColor, 0.04);
+        targetColor.copy(targetPreset.skyColor).lerp(tintColor, tintStrength);
+        currentSkyColorRef.current.lerp(targetColor, 0.04);
         scene.background = currentSkyColorRef.current;
 
-        // Lerp Fog color and density smoothly
+        // Névoa: cor do preset com tinta sazonal; densidade contínua
+        // com a escuridão, fechando as bordas da clareira à noite.
         if (scene.fog && scene.fog instanceof THREE.FogExp2) {
-          currentFogColorRef.current.lerp(targetPreset.fogColor, 0.04);
+          targetColor.copy(targetPreset.fogColor).lerp(tintColor, tintStrength);
+          currentFogColorRef.current.lerp(targetColor, 0.04);
           scene.fog.color.copy(currentFogColorRef.current);
           scene.fog.density = THREE.MathUtils.lerp(
             scene.fog.density,
-            targetPreset.fogDensity,
+            getFogDensity(hour),
             0.04
           );
         }
 
         // Lerp Ambient Light color and intensity
         if (ambientLightRef.current) {
-          ambientLightRef.current.color.lerp(targetPreset.ambientColor, 0.04);
+          targetColor
+            .copy(targetPreset.ambientColor)
+            .lerp(tintColor, tintStrength * 0.6);
+          ambientLightRef.current.color.lerp(targetColor, 0.04);
           ambientLightRef.current.intensity = THREE.MathUtils.lerp(
             ambientLightRef.current.intensity,
             targetPreset.ambientIntensity,
@@ -1079,43 +1249,39 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
           // Calculate continuous sun/moon position in the sky based on gameHour
           const h = ((gameStateRef.current.gameHour ?? 6.0) % 24 + 24) % 24;
-          let celestialPos = targetPreset.sunPos;
           if (h >= 5.5 && h < 19.5) {
             // Daytime sun arc: rises in east, reaches peak at noon (12:00), sets in west
             const sunProgress = (h - 5.5) / 14.0;
             const sunAngle = sunProgress * Math.PI;
-            const sunX = -Math.cos(sunAngle) * 26;
-            const sunY = Math.max(3, Math.sin(sunAngle) * 28);
-            const sunZ = 12 - sunProgress * 6;
-            celestialPos = new THREE.Vector3(sunX, sunY, sunZ);
+            celestialScratch.set(
+              -Math.cos(sunAngle) * 26,
+              Math.max(3, Math.sin(sunAngle) * 28),
+              12 - sunProgress * 6
+            );
           } else {
             // Nighttime moon arc
             const nightH = h >= 19.5 ? h - 19.5 : h + 4.5;
             const moonProgress = nightH / 10.0;
             const moonAngle = moonProgress * Math.PI;
-            const moonX = -Math.cos(moonAngle) * 24;
-            const moonY = Math.max(4, Math.sin(moonAngle) * 26);
-            const moonZ = -14;
-            celestialPos = new THREE.Vector3(moonX, moonY, moonZ);
+            celestialScratch.set(
+              -Math.cos(moonAngle) * 24,
+              Math.max(4, Math.sin(moonAngle) * 26),
+              -14
+            );
           }
-          dirLightRef.current.position.lerp(celestialPos, 0.03);
+          dirLightRef.current.position.lerp(celestialScratch, 0.03);
+          // Sombra direcional plena de dia, véu à noite: a lua não
+          // desenha faixas retas pela clareira; a fogueira manda.
+          dirLightRef.current.shadow.intensity =
+            getDirectionalShadowIntensity(hour);
         }
 
-        // Lerp Ground plane tint
+        // Lerp Ground plane tint (com a tinta da estação por cima)
         if (groundMatRef.current) {
-          groundMatRef.current.color.lerp(targetPreset.groundColor, 0.04);
-        }
-
-        // Stars celestial rotation and smooth fade in/out
-        if (starsPointsRef.current) {
-          starsPointsRef.current.rotation.y = time * 0.003;
-          const starsMat = starsPointsRef.current.material as THREE.PointsMaterial;
-          starsMat.opacity = THREE.MathUtils.lerp(
-            starsMat.opacity,
-            targetPreset.starsOpacity,
-            0.04
-          );
-          starsPointsRef.current.visible = starsMat.opacity > 0.01;
+          targetColor
+            .copy(targetPreset.groundColor)
+            .lerp(tintColor, tintStrength);
+          groundMatRef.current.color.lerp(targetColor, 0.04);
         }
 
         // Moon smooth fade in/out and celestial arc
@@ -1136,33 +1302,50 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           moonMeshRef.current.position.z = -20;
         }
 
-        // Campfire PointLight: extra warm amber illumination and flicker at night!
+        // Luz da fogueira: quente, respirando com a chama (sem
+        // estrobo) e com o raio abrindo à noite — é ela que define
+        // o que é seguro no escuro. De dia, presença discreta.
         if (campfireGroupRef.current) {
           const campfireLight = campfireGroupRef.current.getObjectByName(
             'campfirePointLight'
           ) as THREE.PointLight;
           if (campfireLight) {
-            const flicker = Math.sin(time * 15) * 0.35 + Math.cos(time * 23) * 0.15;
-            const targetCampfireIntensity = targetPreset.campfireLightIntensity + flicker;
+            const targetCampfireIntensity =
+              targetPreset.campfireLightIntensity *
+              (1 + 0.13 * campfireFlicker(time));
             campfireLight.intensity = THREE.MathUtils.lerp(
               campfireLight.intensity,
               targetCampfireIntensity,
-              0.08
+              0.12
             );
+            campfireLight.distance = 11.5 + 2.5 * darkness;
+          }
+          // Fagulhas, fumaça e brilho só com a fogueira acesa
+          // (o grupo some inteiro antes de acender).
+          if (campfireGroupRef.current.visible) {
+            campfireFx.update(delta, time, darkness);
           }
         }
+
+        // Vaga-lumes, poeira do dia e balanço das copas.
+        fireflies.update(time, hour);
+        dustMotes.update(time, hour);
+        updateSwayTrees(swayTrees, time);
       }
 
       // Olhos na escuridão (Fase 4): um par novo a cada 30 minutos de
       // jogo a partir das 19:00. Cada par pulsa devagar, fora de fase
-      // com os outros, como se respirasse na mata.
+      // com os outros, como se respirasse na mata — e pisca no seu
+      // próprio ritmo (atmosfera), sem mudar quantos são nem quando.
       const eyeCount = getNightEyeCount(gameStateRef.current.gameHour ?? 6.0);
       nightEyesRef.current.forEach((pair, i) => {
         const visible = i < eyeCount;
         pair.group.visible = visible;
         if (visible) {
           pair.material.opacity =
-            0.65 + 0.3 * Math.sin(time * 1.4 + i * 1.7);
+            0.72 + 0.28 * Math.sin(time * 1.4 + i * 1.7);
+          const openness = getNightEyeOpenness(time, i);
+          pair.sprite.scale.y = 0.55 * openness;
         }
       });
 
@@ -1431,6 +1614,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           wakeBubble,
           wakeTimer: 0,
           workTimer: 0,
+          workFaceTarget: null,
           speed: 1.8,
           idleAction: (index % 2 === 0 ? 'sway' : 'look_around') as IdleActionType,
           idleTimer: Math.random() * 2,
@@ -1472,30 +1656,42 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   // Envia o aldeão para a coleta designada (pilha de madeira ou arbusto).
   const startCollectTask = (agent: VillagerAgent) => {
     if (!agent.collectTask) return;
-    agent.target = new THREE.Vector3(agent.collectTask.x, 0, agent.collectTask.z);
+    // O alvo fica na altura do terreno: com y=0, pilha/arbusto em
+    // relevo acima do limiar de chegada (0,25) nunca era alcançado e
+    // a tarefa expirava em "Não foi possível alcançar o local".
+    agent.target = new THREE.Vector3(
+      agent.collectTask.x,
+      getTerrainHeight(agent.collectTask.x, agent.collectTask.z),
+      agent.collectTask.z
+    );
     agent.state = 'walking_to_collect';
     agent.rig.mealBowl.visible = false;
-    agent.rig.toolSlot.visible = true;
-    setupToolForJob(agent.rig.toolSlot, agent.villager.job);
+    // Mãos livres: pegar galho/arbusto é gesto de mão, sem ferramenta.
+    agent.rig.toolSlot.visible = false;
+    agent.rig.branchCarry.visible = false;
   };
 
   /**
-   * Inteligência (Fase 4): o aldeão ocioso vai recolher sozinho a pilha
-   * ou o arbusto mais próximo. Rende menos (+1) e demora mais (4 s) —
-   * a coleta designada pelo jogador continua sendo a eficiente. Só
-   * começa depois que a fogueira está acesa: no dia 1, acender o fogo
-   * é a tarefa do jogador, não dos aldeões.
+   * Autonomia (decisão de Carlos, 2026-12-12): recolher madeira é
+   * tarefa dos aldeões, desde o começo e antes da fogueira acesa. O
+   * alvo autônomo é só a pilha de madeira livre mais próxima — nunca
+   * arbusto, cuja remoção é o clique de limpar a área. Rende +1 e
+   * demora 4 s; clicar numa pilha prioriza e rende +2 em 2 s.
    */
   const tryStartAutonomousCollect = (agent: VillagerAgent): boolean => {
-    if (!gameStateRef.current.campfireLit) return false;
-    const collectables = Array.from(collectablesRef.current.values());
-    if (collectables.length === 0) return false;
-    collectables.sort(
-      (a, b) =>
-        Math.hypot(a.x - agent.pos.x, a.z - agent.pos.z) -
-        Math.hypot(b.x - agent.pos.x, b.z - agent.pos.z)
+    if (agent.collectTask) return false;
+    const unavailableIds = new Set<string>();
+    agentsRef.current.forEach((other) => {
+      if (other !== agent && other.collectTask) {
+        unavailableIds.add(other.collectTask.id);
+      }
+    });
+    collectQueueRef.current.forEach((queued) => unavailableIds.add(queued.id));
+    const nearest = selectAutonomousWoodPile(
+      Array.from(collectablesRef.current.values()),
+      agent.pos,
+      unavailableIds
     );
-    const nearest = collectables[0];
     if (!nearest) return false;
     agent.collectTask = nearest;
     agent.collectAutonomous = true;
@@ -1511,6 +1707,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
    * vezes; se não há nada para fazer, é sempre.
    */
   const tryStartChat = (agent: VillagerAgent, time: number): boolean => {
+    // Antes da fogueira, com madeira faltando, ninguém para para
+    // conversar: recolher pilhas é a prioridade de sobrevivência.
+    if (needsCampfireWood(gameStateRef.current)) return false;
     if (time - lastChatRef.current < 45) return false;
     const other =
       Array.from(agentsRef.current.values()).find((a) => a !== agent) ?? null;
@@ -1518,7 +1717,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // O outro precisa estar ocioso (ou já conversando); se estiver indo
     // conversar com este, não começa outra conversa ao mesmo tempo.
     if (other.state !== 'idle' && other.state !== 'chatting') return false;
-    const hasCollectables = collectablesRef.current.size > 0;
+    const hasCollectables = Array.from(collectablesRef.current.values()).some(
+      (collectable) => collectable.kind === 'woodPile'
+    );
     if (hasCollectables && Math.random() >= 0.25) return false;
     lastChatRef.current = time;
     agent.chatTargetId = other.villager.id;
@@ -1527,6 +1728,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     agent.state = 'walking_to_chat';
     agent.rig.mealBowl.visible = false;
     agent.rig.toolSlot.visible = true;
+    agent.rig.branchCarry.visible = false;
     return true;
   };
 
@@ -1542,7 +1744,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     job: JobType,
     forceWork: boolean = false
   ) => {
-    const routine = getCelestialTimeInfo(gameState.gameHour ?? 6.0).routine;
+    const routine = getCelestialTimeInfo(gameStateRef.current.gameHour ?? 15.0).routine;
     const isWorking = agent.villager.isWorking ?? false;
 
     // Abertura (Fase 4): enquanto a intro está aberta, os dois estão
@@ -1554,6 +1756,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       agent.rig.mealBowl.visible = false;
       agent.rig.toolSlot.visible = false;
       agent.rig.wheatCarry.visible = false;
+      agent.rig.branchCarry.visible = false;
       return;
     }
 
@@ -1561,61 +1764,85 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     // chama esta função no final (já com o estado trocado para 'idle').
     if (agent.state === 'waking') return;
 
-    // 1. REFEIÇÕES / DESCANSO: Somente se não for atribuição manual direta ou início de turno
-    if (!forceWork) {
-      if (routine === 'breakfast' || routine === 'lunch' || routine === 'dinner') {
-        // A coleta designada pelo jogador interrompe a refeição: no
-        // início do jogo os aldeões devem estar disponíveis, não presos
-        // ao café da manhã. Ao concluir, voltam a comer se ainda for
-        // horário. O sono (abaixo) não é interrompido.
-        if (agent.collectTask) {
-          startCollectTask(agent);
-          return;
-        }
-        const agentKeys = Array.from(agentsRef.current.keys());
-        const idx = agentKeys.indexOf(agent.villager.id);
-        const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2;
-        // Ao redor da fogueira, não em cima dela: o anel antigo (1,45)
-        // deixava o aldeão com os pés no fogo.
-        const radius = 2.1 + Math.sin(angle * 4) * 0.25;
-        agent.target = RESOURCE_NODES.campfire.clone().add(
-          new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
-        );
-        agent.state = 'eating_meal';
-        agent.rig.wheatCarry.visible = false;
-        agent.rig.toolSlot.visible = false;
-        agent.rig.mealBowl.visible = true;
-        return;
-      }
+    // Qualquer troca de comportamento limpa o gesto anterior (tronco,
+    // antebraços e galho na mão não ficam pendurados no próximo estado).
+    resetWorkPose(agent.rig);
 
-      if (routine === 'sleep') {
-        const agentKeys = Array.from(agentsRef.current.keys());
-        const idx = agentKeys.indexOf(agent.villager.id);
-        const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2 + Math.PI;
-        // Ao redor da fogueira, não em cima dela (anel antigo: 1,8).
-        const radius = 2.4 + Math.cos(angle * 3) * 0.3;
-        agent.target = RESOURCE_NODES.campfire.clone().add(
-          new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
-        );
-        agent.state = 'sleeping';
-        agent.rig.wheatCarry.visible = false;
-        agent.rig.toolSlot.visible = false;
-        agent.rig.mealBowl.visible = false;
-        return;
-      }
+    // 1. SONO: não é interrompido nem pela urgência da fogueira nem
+    // pela coleta designada. A tarefa fica guardada em
+    // agent.collectTask e retoma na próxima designação.
+    if (!forceWork && routine === 'sleep') {
+      const agentKeys = Array.from(agentsRef.current.keys());
+      const idx = agentKeys.indexOf(agent.villager.id);
+      const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2 + Math.PI;
+      // Ao redor da fogueira, não em cima dela (anel antigo: 1,8).
+      const radius = 2.4 + Math.cos(angle * 3) * 0.3;
+      agent.target = RESOURCE_NODES.campfire.clone().add(
+        new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
+      );
+      agent.state = 'sleeping';
+      agent.rig.wheatCarry.visible = false;
+      agent.rig.toolSlot.visible = false;
+      agent.rig.mealBowl.visible = false;
+      return;
     }
 
-    // 1b. TAREFA DE COLETA DESIGNADA (Fase 4): pilha de madeira ou arbusto
-    // tocado pelo jogador. Tem prioridade sobre o ofício e sobre a
-    // refeição (a seção 1 já a deixa passar), mas não sobre o sono — a
-    // tarefa fica guardada em agent.collectTask e retoma na próxima
-    // designação.
+    // 2. TAREFA DE COLETA ATUAL: pilha priorizada pelo clique, arbusto
+    // de limpeza de área ou pilha autônoma já assumida. Interrompe
+    // refeição e ofício; só o sono (acima) a pausa.
     if (agent.collectTask) {
       startCollectTask(agent);
       return;
     }
 
-    // 2. VERIFICAÇÃO DE EXPEDIENTE INDIVIDUAL:
+    // 3. FILA DESIGNADA: o clique do jogador vem antes de assumir uma
+    // nova pilha autônoma. Quem fica livre primeiro pega o próximo
+    // objeto da fila (pilha priorizada ou arbusto para limpar).
+    while (collectQueueRef.current.length > 0) {
+      const next = collectQueueRef.current.shift();
+      if (!next || !collectablesRef.current.has(next.id)) continue;
+      agent.collectTask = next;
+      agent.collectAutonomous = false;
+      agent.collectTimeout = 0;
+      startCollectTask(agent);
+      return;
+    }
+
+    // 4. URGÊNCIA DA FOGUEIRA: apagada e faltando madeira, recolher
+    // pilhas sozinho é prioridade de sobrevivência — acima de
+    // refeição, conversa ociosa e do ofício normal. É assim que os
+    // dois fecham as 6 madeiras do dia 1 sem clique do jogador.
+    if (
+      needsCampfireWood(gameStateRef.current) &&
+      tryStartAutonomousCollect(agent)
+    ) {
+      return;
+    }
+
+    // 5. REFEIÇÕES: café, almoço e jantar ao redor da fogueira. A
+    // coleta (designada ou urgente) já passou acima e interrompe a
+    // refeição; ao concluir, o aldeão volta a comer se ainda for hora.
+    if (
+      !forceWork &&
+      (routine === 'breakfast' || routine === 'lunch' || routine === 'dinner')
+    ) {
+      const agentKeys = Array.from(agentsRef.current.keys());
+      const idx = agentKeys.indexOf(agent.villager.id);
+      const angle = (idx / Math.max(1, agentKeys.length)) * Math.PI * 2;
+      // Ao redor da fogueira, não em cima dela: o anel antigo (1,45)
+      // deixava o aldeão com os pés no fogo.
+      const radius = 2.1 + Math.sin(angle * 4) * 0.25;
+      agent.target = RESOURCE_NODES.campfire.clone().add(
+        new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
+      );
+      agent.state = 'eating_meal';
+      agent.rig.wheatCarry.visible = false;
+      agent.rig.toolSlot.visible = false;
+      agent.rig.mealBowl.visible = true;
+      return;
+    }
+
+    // 6. VERIFICAÇÃO DE EXPEDIENTE INDIVIDUAL:
     // Se o aldeão for 'idle' OU estiver fora do seu horário de trabalho (isWorking === false):
     // Fora do expediente, NÃO deve continuar executando animação de trabalho.
     // Retorna para a área comum da vila e relaxa em comportamento idle/social existente.
@@ -1638,7 +1865,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       return;
     }
 
-    // 3. HORÁRIO DE TRABALHO ATIVO (isWorking === true & job !== 'idle'):
+    // 7. HORÁRIO DE TRABALHO ATIVO (isWorking === true & job !== 'idle'):
     // Move o aldeão diretamente para a área específica da tela baseada no cargo atribuído
     agent.rig.mealBowl.visible = false;
     agent.rig.toolSlot.visible = true;
@@ -1657,20 +1884,35 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         agent.rig.wheatCarry.visible = false;
         return;
       }
+      agent.workFaceTarget = RESOURCE_NODES.wheat.clone();
       agent.target = RESOURCE_NODES.wheat.clone().add(
         new THREE.Vector3((Math.random() - 0.5) * 2.2, 0, (Math.random() - 0.5) * 2.2)
       );
       agent.state = 'walking_to_resource';
       agent.rig.wheatCarry.visible = false;
     } else if (job === 'lumberjack') {
-      // 🪵 Move para a FLORESTA / BOSQUE DE CONÍFERAS
-      agent.target = RESOURCE_NODES.wood.clone().add(
-        new THREE.Vector3((Math.random() - 0.5) * 2.2, 0, (Math.random() - 0.5) * 2.2)
+      // 🪵 Move para junto de uma árvore do bosque e fica de frente
+      // para o tronco: o machado corta a árvore, não o ar. Os offsets
+      // são os das 4 árvores do grupo do bosque.
+      const treeOffsets = [
+        { x: 0, z: 0 },
+        { x: 1.6, z: 1.2 },
+        { x: -1.8, z: 1.5 },
+        { x: 0.5, z: -2.0 },
+      ];
+      const offset = treeOffsets[Math.floor(Math.random() * treeOffsets.length)];
+      const treePos = RESOURCE_NODES.wood.clone().add(
+        new THREE.Vector3(offset.x, 0, offset.z)
       );
+      agent.workFaceTarget = treePos;
+      // Para a ~0,9 do tronco, do lado da vila, virado para a árvore.
+      const toVillage = new THREE.Vector3(-treePos.x, 0, -treePos.z).normalize();
+      agent.target = treePos.clone().add(toVillage.multiplyScalar(0.9));
       agent.state = 'walking_to_resource';
       agent.rig.wheatCarry.visible = false;
     } else if (job === 'quarryman') {
       // 🪨 Move para a PEDREIRA DE ROCHAS
+      agent.workFaceTarget = RESOURCE_NODES.stone.clone();
       agent.target = RESOURCE_NODES.stone.clone().add(
         new THREE.Vector3((Math.random() - 0.5) * 1.8, 0, (Math.random() - 0.5) * 1.8)
       );
@@ -1678,6 +1920,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       agent.rig.wheatCarry.visible = false;
     } else if (job === 'potter') {
       // 🧱 Move para a MARGEM FLUVIAL DE ARGILA
+      agent.workFaceTarget = RESOURCE_NODES.clay.clone();
       agent.target = RESOURCE_NODES.clay.clone().add(
         new THREE.Vector3((Math.random() - 0.5) * 1.8, 0, (Math.random() - 0.5) * 1.8)
       );
@@ -1685,6 +1928,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
       agent.rig.wheatCarry.visible = false;
     } else if (job === 'builder') {
       // 🔨 Move para o CANTEIRO DE OBRAS E ANDAIMES
+      agent.workFaceTarget = RESOURCE_NODES.buildersite.clone();
       agent.target = RESOURCE_NODES.buildersite.clone().add(
         new THREE.Vector3((Math.random() - 0.5) * 1.6, 0, (Math.random() - 0.5) * 1.6)
       );
@@ -1693,11 +1937,13 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
     } else if (job === 'guard') {
       // 🛡️ Move para os POSTOS DE PATRULHA E DEFESA
       const side = Math.random() > 0.5 ? 1 : -1;
+      agent.workFaceTarget = null;
       agent.target = new THREE.Vector3(5.2 * side, 0, 5.0 + (Math.random() - 0.5) * 1.5);
       agent.state = 'walking_to_resource';
       agent.rig.wheatCarry.visible = false;
     } else if (job === 'elder') {
       // 📜 Move para a MESA DE ESTUDOS E SABEDORIA
+      agent.workFaceTarget = RESOURCE_NODES.elderDesk.clone();
       agent.target = RESOURCE_NODES.elderDesk.clone().add(
         new THREE.Vector3((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8)
       );
@@ -1802,9 +2048,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         pos.y = getTerrainHeight(pos.x, pos.z);
         rig.root.position.copy(pos);
 
-        // Rotate smoothly towards movement direction
-        const targetRotation = Math.atan2(dir.x, dir.z);
-        rig.root.rotation.y = THREE.MathUtils.lerp(rig.root.rotation.y, targetRotation, 0.15);
+        // Rotate smoothly towards movement direction (frente do rig: +Z).
+        rig.root.rotation.y = lerpFacingRotation(
+          rig.root.rotation.y,
+          getFacingRotation(pos, target),
+          0.15
+        );
 
         // Walking Leg & Arm Swing (Morphe stickman cartoon stride)
         // Recover from sitting if was sitting
@@ -1812,13 +2061,20 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
         rig.root.position.y = THREE.MathUtils.lerp(rig.root.position.y, 0, 0.2);
         rig.head.rotation.set(0, 0, 0);
         rig.body.rotation.set(0, 0, 0);
+        rig.leftForearm.rotation.x = -0.28;
+        rig.rightForearm.rotation.x = -0.28;
+        rig.branchCarry.visible = false;
 
         const walkFreq = 9;
         const swing = Math.sin(time * walkFreq) * 0.55;
         rig.leftLeg.rotation.x = swing;
         rig.rightLeg.rotation.x = -swing;
         rig.leftArm.rotation.x = -swing * 0.7;
-        rig.rightArm.rotation.x = swing * 0.7;
+        // O guarda patrulha com a lança erguida, sem balançar a mão dela.
+        rig.rightArm.rotation.x =
+          agent.villager.job === 'guard' && agent.state === 'walking_to_resource'
+            ? -0.22
+            : swing * 0.7;
         rig.leftArm.rotation.z = 0;
         rig.rightArm.rotation.z = 0;
         rig.head.position.y = 1.35 + Math.abs(Math.sin(time * walkFreq)) * 0.04;
@@ -1842,26 +2098,48 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
           agent.workTimer += delta;
 
-          // Action specific animations
-          if (agent.villager.job === 'farmer') {
-            // Sickle Reaping Motion (bent down swinging sickle)
-            rig.body.rotation.x = 0.25;
-            rig.rightArm.rotation.x = Math.sin(time * 6) * 0.8 + 0.4;
-            rig.leftArm.rotation.x = 0.3;
-          } else if (agent.villager.job === 'lumberjack') {
-            // Axe chopping motion
-            rig.rightArm.rotation.x = Math.sin(time * 5) * 1.1;
-            rig.leftArm.rotation.x = Math.sin(time * 5) * 0.9;
-          } else if (agent.villager.job === 'quarryman' || agent.villager.job === 'builder') {
-            // Hammering / chisel motion
-            rig.rightArm.rotation.x = Math.sin(time * 8) * 0.7;
+          // Gesto real de execução no local do recurso: machado na
+          // árvore, foice no trigo, picareta na pedra, mãos na
+          // argila, martelo na obra, lança na patrulha. O aldeão
+          // vira para o recurso e executa o ciclo inteiro ali; o
+          // recurso só aparece no fim do ciclo (carregar/depositar).
+          const workNode =
+            agent.workFaceTarget ??
+            (agent.villager.job === 'farmer'
+              ? RESOURCE_NODES.wheat
+              : agent.villager.job === 'lumberjack'
+                ? RESOURCE_NODES.wood
+                : agent.villager.job === 'quarryman'
+                  ? RESOURCE_NODES.stone
+                  : agent.villager.job === 'potter'
+                    ? RESOURCE_NODES.clay
+                    : agent.villager.job === 'builder'
+                      ? RESOURCE_NODES.buildersite
+                      : agent.villager.job === 'elder'
+                        ? RESOURCE_NODES.elderDesk
+                        : null);
+          if (workNode) {
+            rig.root.rotation.y = lerpFacingRotation(
+              rig.root.rotation.y,
+              getFacingRotation(pos, workNode),
+              0.18
+            );
           } else if (agent.villager.job === 'guard') {
-            // Standing at attention, glancing around
-            rig.head.rotation.y = Math.sin(time * 1.5) * 0.35;
-          } else if (agent.villager.job === 'elder') {
-            // Studying tablet
-            rig.body.rotation.x = 0.15;
-            rig.rightArm.rotation.x = 0.5 + Math.sin(time * 4) * 0.1;
+            // De costas para a vila, olhando para fora, em patrulha:
+            // a direção fogueira -> guarda é o "para fora".
+            rig.root.rotation.y = lerpFacingRotation(
+              rig.root.rotation.y,
+              getFacingRotation(RESOURCE_NODES.campfire, pos),
+              0.12
+            );
+          }
+          const gesture = JOB_WORK_GESTURE[agent.villager.job];
+          if (gesture) {
+            applyWorkGesturePose(
+              rig,
+              getWorkGesturePose(gesture, agent.workTimer, 4.0),
+              pos.y
+            );
           }
 
           // Finish work cycle: carry resources back to storehouse!
@@ -1880,8 +2158,24 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               agent.target = RESOURCE_NODES.storage.clone();
               agent.state = 'carrying_to_storage';
               audio.playStone();
+            } else if (agent.villager.job === 'potter') {
+              // A argila moldada vai para o armazenamento, como os
+              // outros recursos coletados em tempo real.
+              agent.target = RESOURCE_NODES.storage.clone();
+              agent.state = 'carrying_to_storage';
+              audio.playStone();
+            } else if (agent.villager.job === 'guard') {
+              // Patrulha de verdade: alterna entre os dois postos.
+              agent.workTimer = 0;
+              const nextSide = pos.x >= 0 ? -1 : 1;
+              agent.target = new THREE.Vector3(
+                5.2 * nextSide,
+                0,
+                5.0 + (Math.random() - 0.5) * 1.5
+              );
+              agent.state = 'walking_to_resource';
             } else {
-              // Stay working or roam slightly
+              // Construtor e ancião continuam no posto, novo ciclo.
               agent.workTimer = 0;
             }
           }
@@ -1891,14 +2185,16 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.body.rotation.x = 0;
 
           // Deposit to storage
+          // Modelo de ritmo de 30h (ver WORK_GATHER_YIELD): 1 por
+          // ciclo depositado; a produção diária completa o total.
           if (agent.villager.job === 'farmer') {
-            onVillagerGathersRef.current?.('food', 1);
+            onVillagerGathersRef.current?.('food', WORK_GATHER_YIELD.food);
           } else if (agent.villager.job === 'lumberjack') {
-            onVillagerGathersRef.current?.('wood', 1);
+            onVillagerGathersRef.current?.('wood', WORK_GATHER_YIELD.wood);
           } else if (agent.villager.job === 'quarryman') {
-            onVillagerGathersRef.current?.('stone', 1);
+            onVillagerGathersRef.current?.('stone', WORK_GATHER_YIELD.stone);
           } else if (agent.villager.job === 'potter') {
-            onVillagerGathersRef.current?.('clay', 1);
+            onVillagerGathersRef.current?.('clay', WORK_GATHER_YIELD.clay);
           }
 
           // Return to assigned resource area (or join meal if currently breakfast/lunch/dinner)
@@ -1937,12 +2233,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             endChat(agent);
             return;
           }
-          const dx = partner.pos.x - pos.x;
-          const dz = partner.pos.z - pos.z;
-          const targetRotation = Math.atan2(dx, dz);
-          rig.root.rotation.y = THREE.MathUtils.lerp(
+          rig.root.rotation.y = lerpFacingRotation(
             rig.root.rotation.y,
-            targetRotation,
+            getFacingRotation(pos, partner.pos),
             0.12
           );
           agent.idleSitTransition = THREE.MathUtils.lerp(
@@ -1951,10 +2244,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             0.2
           );
           rig.root.position.y = THREE.MathUtils.lerp(rig.root.position.y, 0, 0.2);
+          rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, 0, 0.1);
+          rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
           // Gesto de falar: braço direito levanta e abaixa, cabeça acena.
           rig.rightArm.rotation.x = THREE.MathUtils.lerp(
             rig.rightArm.rotation.x,
-            0.5 + Math.sin(time * 3 + agent.idleSeed) * 0.45,
+            -(0.5 + Math.sin(time * 3 + agent.idleSeed) * 0.45),
             0.15
           );
           rig.rightArm.rotation.z = THREE.MathUtils.lerp(
@@ -1964,7 +2259,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           );
           rig.leftArm.rotation.x = THREE.MathUtils.lerp(
             rig.leftArm.rotation.x,
-            0.1,
+            -0.1,
             0.1
           );
           rig.head.rotation.x = THREE.MathUtils.lerp(
@@ -1985,15 +2280,31 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           // A coleta designada leva 2 s; a autônoma, 4 s (o aldeão vai
           // no ritmo dele) e rende menos — designar vale a pena.
           agent.workTimer += delta;
-          rig.rightArm.rotation.x = Math.sin(time * 5) * 1.1;
-          rig.leftArm.rotation.x = Math.sin(time * 5) * 0.9;
           const collectDuration = agent.collectAutonomous ? 4.0 : 2.0;
+          // Gesto de pegar de verdade: agachar, alcançar o galho no
+          // chão, fechar a mão e levantar segurando. O galho aparece
+          // na mão ao levantar; o recurso só entra no fim do ciclo.
+          if (agent.collectTask) {
+            rig.root.rotation.y = lerpFacingRotation(
+              rig.root.rotation.y,
+              getFacingRotation(pos, agent.collectTask),
+              0.25
+            );
+          }
+          rig.toolSlot.visible = false;
+          applyWorkGesturePose(
+            rig,
+            getWorkGesturePose('pickUp', agent.workTimer, collectDuration),
+            pos.y
+          );
+          rig.branchCarry.visible = isBranchHeld(agent.workTimer, collectDuration);
           if (agent.workTimer >= collectDuration) {
             const task = agent.collectTask;
             const wasAutonomous = agent.collectAutonomous;
             agent.collectTask = null;
             agent.collectAutonomous = false;
             agent.workTimer = 0;
+            rig.branchCarry.visible = false;
             if (task) {
               const yieldAmount = getCollectYield(task.kind, wasAutonomous);
               onVillagerGathersRef.current?.(task.resource, yieldAmount);
@@ -2009,13 +2320,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                 );
               }
             }
+            // Ao ficar livre, a designação já resolve a próxima tarefa
+            // na ordem certa: fila designada, urgência da fogueira
+            // (próxima pilha autônoma), refeição ou ofício.
             assignAgentJobBehavior(agent, agent.villager.job, false);
-            // Fila de coleta: o próximo objeto vai para o primeiro
-            // aldeão livre (a designação respeita a refeição e o sono).
-            const next = collectQueueRef.current.shift();
-            if (next && collectablesRef.current.has(next.id)) {
-              assignCollectTask(next);
-            }
           }
         } else if (agent.state === 'eating_meal') {
           // =========================================================================
@@ -2025,23 +2333,37 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.toolSlot.visible = false;
           rig.wheatCarry.visible = false;
 
+          // Encarar a fogueira explicitamente: sem isto, a raiz fica
+          // com a direção da última caminhada e o aldeão senta de
+          // costas para o fogo (cabeça virada, touca para a chama).
+          rig.root.rotation.y = lerpFacingRotation(
+            rig.root.rotation.y,
+            getFacingRotation(pos, RESOURCE_NODES.campfire),
+            0.12
+          );
+          rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, 0, 0.1);
+          rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
+
           // Sentar confortavelmente ao redor da fogueira
           agent.idleSitTransition = THREE.MathUtils.lerp(agent.idleSitTransition, 1.0, 0.08);
           rig.root.position.y = -0.42 * agent.idleSitTransition;
-          rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, Math.PI / 2.2, 0.08);
-          rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, Math.PI / 2.2, 0.08);
+          // Pitch negativo = membro para a frente (+Z). Com sinal
+          // positivo, pernas/braços apontavam para trás e o aldeão
+          // parecia sentado de costas, com a cabeça virada.
+          rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, -Math.PI / 2.2, 0.08);
+          rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, -Math.PI / 2.2, 0.08);
           rig.leftLeg.rotation.z = -0.12 * agent.idleSitTransition;
           rig.rightLeg.rotation.z = 0.12 * agent.idleSitTransition;
 
           // Segurar tigela com a mão esquerda
-          rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.72, 0.1);
+          rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.72, 0.1);
           rig.leftArm.rotation.z = -0.15;
 
           // Mão direita leva o alimento à boca ciclicamente
           const eatCycle = Math.sin(time * 3.2 + agent.idleSeed);
           rig.rightArm.rotation.x = THREE.MathUtils.lerp(
             rig.rightArm.rotation.x,
-            0.75 + eatCycle * 0.45,
+            -(0.75 + eatCycle * 0.45),
             0.15
           );
           rig.rightArm.rotation.z = 0.18;
@@ -2068,6 +2390,16 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.toolSlot.visible = false;
           rig.wheatCarry.visible = false;
 
+          // Levanta já virado para a fogueira (a cabeça é que olha
+          // para os lados, assustada — ver head.rotation.y abaixo).
+          rig.root.rotation.y = lerpFacingRotation(
+            rig.root.rotation.y,
+            getFacingRotation(pos, RESOURCE_NODES.campfire),
+            0.08
+          );
+          rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, 0, 0.1);
+          rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
+
           agent.wakeTimer += delta;
           // Levantar: 0→1 em 1,2 s (do caído ao em pé).
           const rise = Math.min(1, agent.wakeTimer / 1.2);
@@ -2079,23 +2411,23 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.root.position.y = -0.42 * agent.idleSitTransition;
           rig.leftLeg.rotation.x = THREE.MathUtils.lerp(
             rig.leftLeg.rotation.x,
-            (Math.PI / 2.2) * (1 - rise),
+            -(Math.PI / 2.2) * (1 - rise),
             0.12
           );
           rig.rightLeg.rotation.x = THREE.MathUtils.lerp(
             rig.rightLeg.rotation.x,
-            (Math.PI / 2.2) * (1 - rise),
+            -(Math.PI / 2.2) * (1 - rise),
             0.12
           );
           // Braços: caídos no chão, depois meio levantados (susto).
           rig.leftArm.rotation.x = THREE.MathUtils.lerp(
             rig.leftArm.rotation.x,
-            0.58 * (1 - rise) - 0.3 * rise,
+            -(0.58 * (1 - rise) + 0.3 * rise),
             0.1
           );
           rig.rightArm.rotation.x = THREE.MathUtils.lerp(
             rig.rightArm.rotation.x,
-            0.58 * (1 - rise) - 0.3 * rise,
+            -(0.58 * (1 - rise) + 0.3 * rise),
             0.1
           );
           // Cabeça: levanta e olha para os lados, assustada.
@@ -2123,12 +2455,24 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
           rig.toolSlot.visible = false;
           rig.wheatCarry.visible = false;
 
+          // Descanso ao redor da fogueira, de frente para ela — não
+          // com a direção herdada da caminhada até o anel de descanso.
+          rig.root.rotation.y = lerpFacingRotation(
+            rig.root.rotation.y,
+            getFacingRotation(pos, RESOURCE_NODES.campfire),
+            0.12
+          );
+          rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, 0, 0.1);
+          rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
+          rig.head.rotation.y = THREE.MathUtils.lerp(rig.head.rotation.y, 0, 0.08);
+          rig.head.rotation.z = THREE.MathUtils.lerp(rig.head.rotation.z, 0, 0.08);
+
           agent.idleSitTransition = THREE.MathUtils.lerp(agent.idleSitTransition, 1.0, 0.08);
           rig.root.position.y = -0.42 * agent.idleSitTransition;
-          rig.leftLeg.rotation.x = Math.PI / 2.2;
-          rig.rightLeg.rotation.x = Math.PI / 2.2;
-          rig.leftArm.rotation.x = 0.58;
-          rig.rightArm.rotation.x = 0.58;
+          rig.leftLeg.rotation.x = -Math.PI / 2.2;
+          rig.rightLeg.rotation.x = -Math.PI / 2.2;
+          rig.leftArm.rotation.x = -0.58;
+          rig.rightArm.rotation.x = -0.58;
           rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, 0.25, 0.08);
           rig.head.position.y = 1.32 + Math.sin(time * 1.4 + agent.idleSeed) * 0.02;
         } else {
@@ -2197,6 +2541,16 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             }
           }
 
+          // Ocioso na área comum: o corpo encara a fogueira. No
+          // look_around é só a cabeça que desvia; sem isto, sentar /
+          // aquecer as mãos herdava a direção da última caminhada e
+          // o aldeão ficava de costas para o fogo.
+          rig.root.rotation.y = lerpFacingRotation(
+            rig.root.rotation.y,
+            getFacingRotation(pos, RESOURCE_NODES.campfire),
+            0.1
+          );
+
           // Execute current idle animation behavior
           if (agent.idleAction === 'sit') {
             // Smoothly sit down on the ground
@@ -2204,8 +2558,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             rig.root.position.y = -0.42 * agent.idleSitTransition;
 
             // Fold legs forward in seated pose
-            rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, Math.PI / 2.2, 0.08);
-            rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, Math.PI / 2.2, 0.08);
+            rig.leftLeg.rotation.x = THREE.MathUtils.lerp(rig.leftLeg.rotation.x, -Math.PI / 2.2, 0.08);
+            rig.rightLeg.rotation.x = THREE.MathUtils.lerp(rig.rightLeg.rotation.x, -Math.PI / 2.2, 0.08);
             rig.leftLeg.rotation.z = -0.15 * agent.idleSitTransition;
             rig.rightLeg.rotation.z = 0.15 * agent.idleSitTransition;
 
@@ -2217,12 +2571,12 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             // Arms resting peacefully on lap/knees
             rig.leftArm.rotation.x = THREE.MathUtils.lerp(
               rig.leftArm.rotation.x,
-              0.62 + Math.sin(time * 1.5 + agent.idleSeed) * 0.02,
+              -(0.62 + Math.sin(time * 1.5 + agent.idleSeed) * 0.02),
               0.08
             );
             rig.rightArm.rotation.x = THREE.MathUtils.lerp(
               rig.rightArm.rotation.x,
-              0.62 + Math.sin(time * 1.5 + agent.idleSeed) * 0.02,
+              -(0.62 + Math.sin(time * 1.5 + agent.idleSeed) * 0.02),
               0.08
             );
             rig.leftArm.rotation.z = -0.12 * agent.idleSitTransition;
@@ -2261,8 +2615,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, 0, 0.08);
 
             // Arms dangle and sway naturally with body weight
-            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.06, 0.1);
-            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, 0.06, 0.1);
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.06, 0.1);
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, -0.06, 0.1);
             rig.leftArm.rotation.z = swayZ * 1.2 - 0.05;
             rig.rightArm.rotation.z = swayZ * 1.2 + 0.05;
           } else if (agent.idleAction === 'look_around') {
@@ -2295,9 +2649,9 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             rig.body.rotation.z = THREE.MathUtils.lerp(rig.body.rotation.z, 0, 0.1);
 
             // One hand on hip in thoughtful observer pose
-            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.32, 0.08);
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.32, 0.08);
             rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.22, 0.08);
-            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, 0.04, 0.08);
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, -0.04, 0.08);
             rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.06, 0.08);
           } else if (agent.idleAction === 'warm_hands') {
             // Warming hands near the campfire heat
@@ -2307,8 +2661,8 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
             rig.rightLeg.rotation.set(0, 0, 0);
 
             // Arms extended toward fire with subtle rubbing
-            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.82 + Math.sin(time * 2.5) * 0.02, 0.1);
-            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, 0.82 + Math.sin(time * 2.5) * 0.02, 0.1);
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -(0.82 + Math.sin(time * 2.5) * 0.02), 0.1);
+            rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, -(0.82 + Math.sin(time * 2.5) * 0.02), 0.1);
             rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.16 + Math.sin(time * 6) * 0.025, 0.1);
             rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.16 - Math.sin(time * 6) * 0.025, 0.1);
 
@@ -2334,7 +2688,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               0.12
             );
             rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, 0.42, 0.12);
-            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, 0.05, 0.1);
+            rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, -0.05, 0.1);
             rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, -0.06, 0.1);
 
             // Head tilts into the hand
@@ -2435,6 +2789,18 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   };
 
   const assignCollectTask = (collectable: Collectable) => {
+    // Clicar numa pilha que um aldeão já ia recolher sozinho prioriza
+    // aquela coleta: vira designada (+2 em 2 s, em vez de +1 em 4 s).
+    const autonomousAgent = Array.from(agentsRef.current.values()).find(
+      (a) => a.collectTask?.id === collectable.id && a.collectAutonomous
+    );
+    if (autonomousAgent && collectable.kind === 'woodPile') {
+      autonomousAgent.collectAutonomous = false;
+      setMoveToast(
+        `${autonomousAgent.villager.name} vai priorizar essa pilha de madeira.`
+      );
+      return;
+    }
     // Tocar no mesmo objeto duas vezes não duplica a tarefa.
     const alreadyAssigned = Array.from(agentsRef.current.values()).some(
       (a) => a.collectTask?.id === collectable.id
@@ -2779,7 +3145,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
   return (
     <div
       ref={mountRef}
-      className="absolute inset-0 w-full h-full overflow-hidden bg-[#DCE7EB] cursor-grab active:cursor-grabbing select-none touch-none"
+      className="absolute inset-0 w-full h-full overflow-hidden bg-[#9FB4BD] cursor-grab active:cursor-grabbing select-none touch-none"
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -2835,7 +3201,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               </button>
               <button
                 onClick={() => setIsMoveMode(false)}
-                className="px-3 py-1 text-xs font-extrabold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1 text-xs font-extrabold rounded-lg bg-[#6B7D57] text-white hover:bg-[#5A6B4A] shadow-xs transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <Check size={13} />
                 <span>Concluir</span>
@@ -2857,7 +3223,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                   }}
                   className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-400 text-stone-950 ring-2 ring-stone-900 shadow-xs font-extrabold scale-105'
+                      ? 'bg-[#D4A843] text-stone-950 ring-2 ring-stone-900 shadow-xs font-extrabold scale-105'
                       : 'bg-stone-100 hover:bg-[#EFE4CE] text-stone-800 border border-stone-300/80'
                   }`}
                   title={`${fac.description}${currentPos ? ` (X: ${currentPos.x}, Z: ${currentPos.z})` : ''}`}
@@ -2884,7 +3250,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
 
       {/* Floating Toast Notification */}
       {moveToast && (
-        <div className="absolute top-64 left-1/2 -translate-x-1/2 z-30 bg-[#2C241E]/95 backdrop-blur-xs text-[#FAF3E7] border border-amber-400/60 px-4 py-2 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 pointer-events-none">
+        <div className="absolute top-64 left-1/2 -translate-x-1/2 z-30 bg-[#F2E8C9]/95 backdrop-blur-xs text-[#2B1A12] border-2 border-[#33261D] px-4 py-2 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 pointer-events-none">
           <span>✨</span>
           <span>{moveToast}</span>
         </div>
@@ -2933,10 +3299,10 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               <div
                 className={`h-full transition-all ${
                   (selectedVillager.health ?? 100) > 50
-                    ? 'bg-emerald-500'
+                    ? 'bg-[#7A8B6F]'
                     : (selectedVillager.health ?? 100) > 25
-                    ? 'bg-amber-500'
-                    : 'bg-red-500'
+                    ? 'bg-[#C9A227]'
+                    : 'bg-[#B0563A]'
                 }`}
                 style={{ width: `${selectedVillager.health ?? 100}%` }}
               ></div>
@@ -2946,7 +3312,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
               <span className="text-stone-600">Alimentação:</span>
               <span
                 className={`font-bold ${
-                  selectedVillager.isFed !== false ? 'text-emerald-700' : 'text-red-600'
+                  selectedVillager.isFed !== false ? 'text-[#55684A]' : 'text-[#A84A32]'
                 }`}
               >
                 {selectedVillager.isFed !== false ? '🍞 Saciado' : '⚠️ Com Fome (-20 HP/turno)'}
@@ -2974,7 +3340,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                   selectedVillager.job === 'idle'
                     ? 'bg-stone-100 text-stone-500 border border-stone-200'
                     : selectedVillager.isWorking
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    ? 'bg-[#E7EADF] text-[#46543C] border border-[#A9B89A]'
                     : 'bg-amber-50 text-amber-800 border border-amber-200'
                 }`}
               >
@@ -3002,7 +3368,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                       selectedVillager.workEnd ?? 17.0
                     );
                   }}
-                  className="w-full bg-white border-2 border-stone-300 hover:border-amber-500 focus:border-amber-600 rounded-lg px-2 py-1 text-xs font-mono font-bold text-stone-900 focus:outline-none cursor-pointer"
+                  className="w-full bg-white border-2 border-stone-300 hover:border-[#C9A227] focus:border-[#A87B1F] rounded-lg px-2 py-1 text-xs font-mono font-bold text-stone-900 focus:outline-none cursor-pointer"
                 />
               </div>
 
@@ -3021,7 +3387,7 @@ export const ThreeVillageScene: React.FC<ThreeVillageSceneProps> = ({
                       newEnd
                     );
                   }}
-                  className="w-full bg-white border-2 border-stone-300 hover:border-amber-500 focus:border-amber-600 rounded-lg px-2 py-1 text-xs font-mono font-bold text-stone-900 focus:outline-none cursor-pointer"
+                  className="w-full bg-white border-2 border-stone-300 hover:border-[#C9A227] focus:border-[#A87B1F] rounded-lg px-2 py-1 text-xs font-mono font-bold text-stone-900 focus:outline-none cursor-pointer"
                 />
               </div>
             </div>

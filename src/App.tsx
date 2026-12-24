@@ -16,7 +16,13 @@ import { StoryModal } from './components/StoryModal';
 import { DarknessCinematic } from './components/DarknessCinematic';
 import { addJournalEntry } from './game/StorySystem';
 import { audio } from './utils/audio';
-import { useGameClock } from './game/GameClock';
+import {
+  useGameClock,
+  activateNightAcceleration,
+  canAccelerateNight,
+  getNightAccelerationCost,
+  isNightHour,
+} from './game/GameClock';
 import {
   calculateProductionRates,
   depositGatheredResource,
@@ -120,6 +126,11 @@ export default function App() {
     audio.setGameHour(gameState.gameHour ?? 6.0);
   }, [gameState.gameHour]);
 
+  // A fogueira acesa liga o estalo de brasa no ambiente.
+  useEffect(() => {
+    audio.setCampfireLit(gameState.campfireLit ?? true);
+  }, [gameState.campfireLit]);
+
   // Production rates calculation via ResourceSystem
   const rates = useMemo(() => calculateProductionRates(gameState), [gameState]);
 
@@ -136,8 +147,16 @@ export default function App() {
     [rates]
   );
 
-  // AUTOMATIC TIME CYCLE (gerenciado pelo módulo GameClock)
-  useGameClock(setGameState, executeAutoDayAdvance);
+  // AUTOMATIC TIME CYCLE (gerenciado pelo módulo GameClock).
+  // Modais de decisão/leitura pausam o relógio: com o dia de
+  // 3 minutos, ler ajuda/história ou decidir construção/pesquisa
+  // não pode custar tempo de jogo. Evento, relatório da estação,
+  // intro, vitória e cinemática pausam pelo próprio GameState
+  // (ver isGameClockPaused). Painéis de jogo (tarefas, recursos,
+  // menu) não pausam — são controles, não leitura.
+  const isDecisionModalOpen =
+    isBuildingDrawerOpen || isTechTreeOpen || isHelpOpen || isStoryOpen;
+  useGameClock(setGameState, executeAutoDayAdvance, isDecisionModalOpen);
 
   // Descoberta de setores (Fase 4): a pedreira aparece no nível 2 da
   // vila e a argila, na era 3. O pedreiro é desbloqueado junto com a
@@ -513,6 +532,15 @@ export default function App() {
     }));
   };
 
+  // Manter a fogueira alta: acelera a noite 3x até o amanhecer. O
+  // custo sobe com o nível da vila (2 madeiras no nível 1, +1 por
+  // nível) e é descontado uma única vez por noite.
+  const handleAccelerateNight = () => {
+    if (!canAccelerateNight(gameState)) return;
+    audio.playWood();
+    setGameState((prev) => activateNightAcceleration(prev));
+  };
+
   // Real-time small deposit from 3D villager carrying goods to storehouse
   const handleVillagerGathers = (resource: 'food' | 'wood' | 'stone' | 'clay', amount: number) => {
     setGameState((prev) => ({
@@ -554,7 +582,13 @@ export default function App() {
       />
 
       {/* 2. TOP SINGLE LINE HEADER: "apenas uma linha superior com: Nome do jogador. Barra de recursos expansível ao clicar para recursos que não aparecem." */}
-      <header className="fixed top-0 left-0 right-0 z-30 h-14 bg-[#F5EAD9]/95 backdrop-blur-md border-b-3 border-[#33261D] px-2 sm:px-5 flex items-center justify-between gap-1 shadow-md">
+      <header
+        className={`fixed top-0 left-0 right-0 z-30 h-14 backdrop-blur-md border-b-3 px-2 sm:px-5 flex items-center justify-between gap-1 transition-colors ${
+          isNightHour(gameState.gameHour ?? 15.0)
+            ? 'bg-[#F5EAD9] border-[#C9A227] shadow-[0_3px_14px_rgba(0,0,0,0.55)]'
+            : 'bg-[#F5EAD9]/95 border-[#33261D] shadow-md'
+        }`}
+      >
         {/* Left: Player Name & Season */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Player Name (Clickable / Editable) */}
@@ -573,7 +607,7 @@ export default function App() {
                 onBlur={savePlayerName}
                 autoFocus
                 maxLength={24}
-                className="bg-white border-2 border-[#33261D] rounded-lg px-2 py-0.5 text-xs font-display font-black text-[#2C241E] w-32 sm:w-44 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="bg-white border-2 border-[#33261D] rounded-lg px-2 py-0.5 text-xs font-display font-black text-[#2C241E] w-32 sm:w-44 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
               />
               <button
                 type="submit"
@@ -787,33 +821,63 @@ export default function App() {
           Pode ser dispensado com o X — o objetivo continua na aba Missões. */}
       {!gameState.campfireLit && !gameState.isGameOver && !isCampfireBannerDismissed && (
         <div className="fixed left-1/2 -translate-x-1/2 z-30 top-[7.5rem] md:top-16 w-[calc(100vw-1.5rem)] max-w-md pointer-events-auto">
-          <div className="relative bg-[#2B1A12]/95 border-2 border-amber-500/70 rounded-2xl shadow-2xl px-4 py-3 text-center">
+          <div className="relative bg-[#F2E8C9]/95 border-2 border-[#33261D] rounded-2xl shadow-2xl px-4 py-3 text-center">
             <button
               onClick={() => setIsCampfireBannerDismissed(true)}
               aria-label="Dispensar aviso (o objetivo continua em Missões)"
               title="Dispensar aviso (o objetivo continua em Missões)"
-              className="absolute top-1.5 right-1.5 p-1 rounded-md text-amber-200/70 hover:text-amber-100 hover:bg-white/10 cursor-pointer"
+              className="absolute top-1.5 right-1.5 p-1 rounded-md text-stone-500 hover:text-stone-900 hover:bg-[#EFE4CE] cursor-pointer"
             >
               ✕
             </button>
-            <p className="text-amber-200 font-display font-black text-sm leading-tight pr-5">
+            <p className="text-[#2B1A12] font-display font-black text-sm leading-tight pr-5">
               🔥 A noite cai às 21:30 — acenda a fogueira!
             </p>
-            <p className="text-amber-100/80 text-xs mt-1">
-              Madeira recolhida: {gameState.resources.wood}/{CAMPFIRE_WOOD_COST}. Toque
-              numa pilha de madeira ou num arbusto para mandar um aldeão recolher,
-              e acenda o fogo antes que escureça.
+            <p className="text-stone-700 text-xs mt-1">
+              Madeira recolhida: {gameState.resources.wood}/{CAMPFIRE_WOOD_COST}. Enki
+              e Inanna já recolhem as pilhas sozinhos; toque numa pilha para
+              priorizar a coleta ou num arbusto para limpar a área. Acenda o
+              fogo antes que escureça.
             </p>
             <button
               onClick={handleLightCampfire}
               disabled={!canLightCampfire(gameState.resources.wood)}
-              className="mt-2 px-5 py-2 rounded-xl bg-amber-500 text-[#2B1A12] font-bold text-sm hover:bg-amber-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="mt-2 px-5 py-2 rounded-xl bg-[#B0714F] text-white font-bold text-sm hover:bg-[#9A5F40] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               Acender Fogueira ({CAMPFIRE_WOOD_COST} madeiras)
             </button>
           </div>
         </div>
       )}
+
+      {/* Acelerar a noite: visível durante a noite (21:30–06:00).
+          Custa madeiras conforme o nível da vila e roda o relógio 3x
+          até o amanhecer. Some durante a cinemática da escuridão. */}
+      {gameState.introSeen &&
+        gameState.campfireLit &&
+        !gameState.isGameOver &&
+        !gameState.darknessCinematic &&
+        isNightHour(gameState.gameHour ?? 6.0) && (
+          <div className="fixed left-1/2 -translate-x-1/2 z-30 top-[4.25rem] md:top-16 w-[calc(100vw-1.5rem)] max-w-md pointer-events-auto">
+            <button
+              onClick={handleAccelerateNight}
+              disabled={!canAccelerateNight(gameState)}
+              className="w-full px-4 py-2.5 rounded-2xl border-2 border-[#33261D] bg-[#F2E8C9]/95 shadow-2xl text-[#2B1A12] font-display font-black text-sm leading-tight hover:bg-[#EBDDC8] transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              title="Manter a fogueira alta faz a noite passar 3x mais rápido, até o amanhecer"
+            >
+              {gameState.nightAccelerated
+                ? '🔥 Fogueira alta: noite acelerada 3× até amanhecer'
+                : `🔥 Manter a fogueira alta — acelerar a noite (${getNightAccelerationCost(gameState.villageLevel)} madeiras)`}
+            </button>
+            {!gameState.nightAccelerated &&
+              gameState.resources.wood < getNightAccelerationCost(gameState.villageLevel) && (
+                <p className="text-center text-xs font-bold text-[#F2E8C9] mt-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                  Madeira insuficiente: você tem {gameState.resources.wood}/
+                  {getNightAccelerationCost(gameState.villageLevel)}
+                </p>
+              )}
+          </div>
+        )}
 
       {/* 3. BOTTOM FLOATING DOCK: Expandable Task Assignment Bar */}
       <div className="fixed bottom-3 left-3 right-3 sm:left-6 sm:right-6 z-20 pointer-events-none">

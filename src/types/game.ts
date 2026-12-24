@@ -199,4 +199,10 @@ export interface GameState {
    */
   quarryDiscovered?: boolean;
   clayDiscovered?: boolean;
+  /**
+   * Aceleração noturna: ao manter a fogueira alta (2 madeiras), o
+   * relógio roda 3x mais rápido até o amanhecer (06:00). O campo é
+   * limpo ao amanhecer e não acumula para a noite seguinte.
+   */
+  nightAccelerated?: boolean;
 }
