@@ -5,6 +5,7 @@ import { autoAssignIdleVillagers } from './JobSystem';
 import { advanceBuildingsConstruction, calculateStorageCaps } from './BuildingSystem';
 import { DAYS_PER_SEASON } from './GameClock';
 import { updateVillagerWorkStatus } from './ScheduleSystem';
+import { addJournalEntry, checkEraObjectives } from './StorySystem';
 
 export interface AdvanceDayResult {
   nextState: GameState;
@@ -172,6 +173,34 @@ export function advanceSimulationDay(
     eventNote: combinedNote || undefined,
   };
 
+  // 9. Crônica: registra os marcos do dia (era, primeira obra de cada
+  // tipo, mortes, vitória e derrota) e verifica os objetivos de era.
+  let journal = prevState.journal || [];
+  const withJournal = (text: string) => {
+    journal = addJournalEntry(
+      { ...prevState, turn: nextTurn, year: nextYear, seasonIndex: nextSeasonIdx, journal },
+      text
+    );
+  };
+  if (eraNote) withJournal(`🌟 ${eraNote}`);
+  completedBuildings.forEach((name) => {
+    const id = Object.values(updatedBuildings).find((b) => b.name === name)?.id;
+    if (id && (prevState.buildings[id]?.count || 0) === 0) {
+      withJournal(`🏗️ A primeira ${name} da vila foi concluída.`);
+    }
+  });
+  if (deaths > 0) {
+    withJournal(
+      `💀 ${deaths} ${deaths === 1 ? 'aldeão morreu' : 'aldeões morreram'} de fome.`
+    );
+  }
+  if (gameWon && !prevState.gameWon) {
+    withJournal('🌟 O Grande Zigurate foi erguido. A vila tornou-se lenda.');
+  }
+  if (isGameOver && !prevState.isGameOver) {
+    withJournal('💀 A última fogueira se apagou. A vila não resistiu.');
+  }
+
   const nextState: GameState = {
     ...prevState,
     gameHour: remainingHour,
@@ -189,10 +218,11 @@ export function advanceSimulationDay(
     lastTurnReport: report,
     gameWon,
     isGameOver,
+    journal,
   };
 
   return {
-    nextState,
+    nextState: checkEraObjectives(nextState),
     shouldPlayAlert,
     completedBuildings,
   };

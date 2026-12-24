@@ -11,6 +11,9 @@ import { TurnReportModal } from './components/TurnReportModal';
 import { EventModal } from './components/EventModal';
 import { HelpModal } from './components/HelpModal';
 import { VictoryModal } from './components/VictoryModal';
+import { IntroModal } from './components/IntroModal';
+import { StoryModal } from './components/StoryModal';
+import { addJournalEntry } from './game/StorySystem';
 import { audio } from './utils/audio';
 import { useGameClock, toggleTimePause } from './game/GameClock';
 import {
@@ -72,6 +75,7 @@ export default function App() {
   const [isBuildingDrawerOpen, setIsBuildingDrawerOpen] = useState(false);
   const [isTechTreeOpen, setIsTechTreeOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isStoryOpen, setIsStoryOpen] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
 
   // Player name editing state
@@ -223,8 +227,14 @@ export default function App() {
         ...prev,
         resources: deductVillagerRecruitmentCost(prev.resources),
         villagers: finalizedVillagers,
+        journal: addJournalEntry(prev, `👶 ${newVil.name} juntou-se à vila.`),
       };
     });
+  };
+
+  // Fecha a introdução da história (só aparece uma vez por save)
+  const handleCloseIntro = () => {
+    setGameState((prev) => ({ ...prev, introSeen: true }));
   };
 
   // Update individual villager work schedule
@@ -357,10 +367,12 @@ export default function App() {
     if (targetOption && typeof targetOption.action === 'function') {
       try {
         const updates = targetOption.action(gameState);
+        const eventTitle = gameState.activeEvent.title;
         setGameState((prev) => ({
           ...prev,
           ...updates,
           activeEvent: null,
+          journal: addJournalEntry(prev, `📜 ${eventTitle}: ${targetOption.text} — ${targetOption.effectText}`),
         }));
         return;
       } catch (err) {
@@ -554,6 +566,19 @@ export default function App() {
             <span className="hidden sm:inline">Pesquisas</span>
           </button>
 
+          {/* Story Modal Button */}
+          <button
+            onClick={() => {
+              audio.playWood();
+              setIsStoryOpen(true);
+            }}
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-[#33261D] bg-[#FFFDF9] font-display font-bold text-xs text-stone-900 hover:bg-[#EBDDC8] transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+            title="História, objetivos e crônica da vila"
+          >
+            <span className="text-sm">📖</span>
+            <span className="hidden sm:inline">História</span>
+          </button>
+
           {/* Automatic Celestial Time Cycle (Sun icon in day, Moon icon in night, automatically advancing) */}
           <CelestialTimeCycle
             gameState={gameState}
@@ -660,6 +685,14 @@ export default function App() {
       />
 
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+
+      <StoryModal
+        isOpen={isStoryOpen}
+        onClose={() => setIsStoryOpen(false)}
+        gameState={gameState}
+      />
+
+      <IntroModal isOpen={!gameState.introSeen} onClose={handleCloseIntro} />
 
       <VictoryModal
         isOpen={gameState.gameWon}
