@@ -18,9 +18,9 @@ export const EventModal: React.FC<EventModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="va-panel va-modal-card relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto">
+      <div className="va-panel va-modal-card relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden">
         {/* Banner Header */}
-        <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-6 py-4 flex items-center justify-between">
+        <div className="flex shrink-0 items-center justify-between border-b-3 border-[#33261D] bg-[#EFE4CE] px-6 py-4">
           <div className="flex items-center gap-3">
             <span className="text-3xl">
               {event.imageTheme === 'rain' && '🌧️'}
@@ -41,13 +41,15 @@ export const EventModal: React.FC<EventModalProps> = ({
         </div>
 
         {/* Narrative Description */}
-        <div className="p-6 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6 pb-4">
           <p className="text-sm text-stone-700 leading-relaxed font-normal bg-[#FFFDF9] p-3.5 rounded-2xl border-2 border-[#33261D]/20">
             {event.description}
           </p>
+        </div>
 
-          {/* Options choices */}
-          <div className="space-y-2.5 pt-1">
+        {/* Options choices */}
+        <div className="shrink-0 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="space-y-2.5">
             <h4 className="text-xs font-bold text-stone-600 uppercase tracking-wider">
               Escolha a conduta da sua aldeia:
             </h4>

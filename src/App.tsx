@@ -511,44 +511,48 @@ function VillageGame() {
               : 'bg-black/70 backdrop-blur-sm'
           }`}
         >
-          <div className="va-panel va-modal-card w-full max-w-md px-6 py-8 text-center">
-            <div className="text-5xl mb-3">
-              {gameState.gameOverReason === 'darkness' ? '🌑' : '💀'}
+          <div className="va-panel va-modal-card flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden text-center">
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-2 pt-8">
+              <div className="text-5xl mb-3">
+                {gameState.gameOverReason === 'darkness' ? '🌑' : '💀'}
+              </div>
+              <h2 className="font-display font-extrabold text-2xl text-[#2B241E]">
+                {gameState.gameOverReason === 'darkness'
+                  ? 'A escuridão os tragou'
+                  : 'A vila não resistiu'}
+              </h2>
+              {gameState.gameOverReason === 'darkness' ? (
+                <>
+                  <p className="text-sm text-stone-600 font-medium mt-2">
+                    Sem o fogo, as trevas se adensaram e se aproximaram de Enki e
+                    Inanna na primeira noite. Não foram lobos — algo desconhecido se
+                    moveu dentro do breu e os dois se foram.
+                  </p>
+                  <p className="text-xs text-stone-500 mt-2">
+                    Dica: recolha madeira durante o dia 1 e acenda a fogueira antes
+                    das 21:30. O fogo é o que mantém o breu afastado.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-stone-600 font-medium mt-2">
+                    Todos os aldeões morreram de fome. A fogueira se apagou no ano{' '}
+                    {gameState.year}, dia {gameState.turn}.
+                  </p>
+                  <p className="text-xs text-stone-500 mt-2">
+                    Dica: mantenha agricultores trabalhando e estoque de trigo antes do inverno.
+                  </p>
+                </>
+              )}
             </div>
-            <h2 className="font-display font-extrabold text-2xl text-[#2B241E]">
-              {gameState.gameOverReason === 'darkness'
-                ? 'A escuridão os tragou'
-                : 'A vila não resistiu'}
-            </h2>
-            {gameState.gameOverReason === 'darkness' ? (
-              <>
-                <p className="text-sm text-stone-600 font-medium mt-2">
-                  Sem o fogo, as trevas se adensaram e se aproximaram de Enki e
-                  Inanna na primeira noite. Não foram lobos — algo desconhecido se
-                  moveu dentro do breu e os dois se foram.
-                </p>
-                <p className="text-xs text-stone-500 mt-2">
-                  Dica: recolha madeira durante o dia 1 e acenda a fogueira antes
-                  das 21:30. O fogo é o que mantém o breu afastado.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-sm text-stone-600 font-medium mt-2">
-                  Todos os aldeões morreram de fome. A fogueira se apagou no ano{' '}
-                  {gameState.year}, dia {gameState.turn}.
-                </p>
-                <p className="text-xs text-stone-500 mt-2">
-                  Dica: mantenha agricultores trabalhando e estoque de trigo antes do inverno.
-                </p>
-              </>
-            )}
-            <button
-              onClick={handleRestartAfterGameOver}
-              className="va-btn va-btn-dark mt-6 min-h-12 px-6 text-sm"
-            >
-              Recomeçar a vila
-            </button>
+            <div className="shrink-0 px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
+              <button
+                onClick={handleRestartAfterGameOver}
+                className="va-btn va-btn-dark min-h-12 px-6 text-sm"
+              >
+                Recomeçar a vila
+              </button>
+            </div>
           </div>
         </div>
       )}

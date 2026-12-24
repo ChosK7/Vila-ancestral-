@@ -203,18 +203,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Confirmação do Novo Jogo: apaga a vila salva */}
       {confirmingNewGame && savedGame && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px] animate-in fade-in">
-          <div className="va-panel va-modal-card w-full max-w-sm p-5 text-center text-[#2c241e]">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#33261d] bg-[#e5b84b]">
-              <RotateCcw size={22} className="text-[#33261d]" />
+          <div className="va-panel va-modal-card flex max-h-[92dvh] w-full max-w-sm flex-col overflow-hidden text-center text-[#2c241e]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-0">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#33261d] bg-[#e5b84b]">
+                <RotateCcw size={22} className="text-[#33261d]" />
+              </div>
+              <h2 className="font-display text-lg font-black">Abandonar esta vila?</h2>
+              <p className="mt-2 text-sm font-medium leading-relaxed text-stone-700">
+                A vila de {savedGame.playerName} — {season?.name} do Ano{' '}
+                {savedGame.year}, dia {savedGame.turn}, {savedGame.villagersCount}{' '}
+                aldeões — será apagada para Enki e Inanna acordarem de novo na
+                clareira. Não há volta.
+              </p>
             </div>
-            <h2 className="font-display text-lg font-black">Abandonar esta vila?</h2>
-            <p className="mt-2 text-sm font-medium leading-relaxed text-stone-700">
-              A vila de {savedGame.playerName} — {season?.name} do Ano{' '}
-              {savedGame.year}, dia {savedGame.turn}, {savedGame.villagersCount}{' '}
-              aldeões — será apagada para Enki e Inanna acordarem de novo na
-              clareira. Não há volta.
-            </p>
-            <div className="mt-5 flex flex-col gap-2.5">
+            <div className="flex shrink-0 flex-col gap-2.5 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               <button
                 onClick={() => {
                   audio.playConfirm();

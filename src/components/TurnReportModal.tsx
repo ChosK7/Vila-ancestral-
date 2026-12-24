@@ -14,9 +14,9 @@ export const TurnReportModal: React.FC<TurnReportModalProps> = ({ report, onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in">
-      <div className="va-panel va-modal-card relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-y-auto">
+      <div className="va-panel va-modal-card relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden">
         {/* Banner Header */}
-        <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-6 py-4 flex items-center justify-between">
+        <div className="flex shrink-0 items-center justify-between border-b-3 border-[#33261D] bg-[#EFE4CE] px-6 py-4">
           <div className="flex items-center gap-2.5">
             <span className="text-2xl">📜</span>
             <div>
@@ -31,7 +31,7 @@ export const TurnReportModal: React.FC<TurnReportModalProps> = ({ report, onClos
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
           {/* Starvation or Harvest Alert */}
           {report.foodConsumed > (report.foodProduced + 10) && (
             <div className="bg-amber-50 border-2 border-[#D4A843] rounded-xl p-3 flex items-start gap-2.5">
@@ -111,7 +111,7 @@ export const TurnReportModal: React.FC<TurnReportModalProps> = ({ report, onClos
         </div>
 
         {/* Footer Action */}
-        <div className="bg-[#EFE4CE] border-t-2 border-[#33261D] px-6 py-3.5 flex justify-end">
+        <div className="flex shrink-0 justify-end border-t-2 border-[#33261D] bg-[#EFE4CE] px-6 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5">
           <button
             onClick={onClose}
             className="w-full sm:w-auto px-6 py-2 rounded-xl border-2 border-[#33261D] bg-[#E5B84B] font-bold text-sm text-[#2C241E] hover:bg-[#D9A036] transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
