@@ -353,7 +353,7 @@ export const SceneOverlay: React.FC<SceneOverlayProps> = ({
 
       {/* Controls helper hint in corner — só até ser dispensada uma vez */}
       {hintsVisible && (
-        <div className="va-panel absolute bottom-[4.75rem] left-3 z-10 flex max-w-[calc(100vw-7.5rem)] flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-[11px] font-medium text-stone-700">
+        <div className="va-panel absolute bottom-[4.5rem] left-3 z-10 flex max-w-[calc(100vw-9rem)] flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-[11px] font-medium text-stone-700">
           <span>🖱️ Arraste para girar</span>
           <span>·</span>
           <span>📜 Zoom</span>

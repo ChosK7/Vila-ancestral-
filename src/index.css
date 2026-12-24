@@ -43,7 +43,17 @@ body {
 /* ------------------------------------------------------------------ */
 /* Identidade Vila Ancestral: pergaminho, madeira, pedra e brasa.     */
 /* Uma língua só para painéis, modais, botões e HUD.                   */
+/*                                                                     */
+/* Estas classes vivem em @layer components de propósito: CSS sem      */
+/* layer vence as utilities do Tailwind (que ficam em @layer           */
+/* utilities), então um .va-btn sem layer ignorava o `hidden` dos      */
+/* botões Construir/Pesquisas/História e eles apareciam no celular,    */
+/* espremendo a barra superior até coroa e recursos se sobreporem.     */
+/* Em components, utility sempre manda: hidden esconde, px-3 e         */
+/* text-xs ajustam o botão, rounded-full arredonda o Girar.            */
 /* ------------------------------------------------------------------ */
+
+@layer components {
 
 .va-panel {
   background:
@@ -143,6 +153,8 @@ body {
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(229, 150, 60, 0.28));
+}
+
 }
 
 /* Entradas suaves de modais/painéis. As classes animate-in/fade-in etc.
