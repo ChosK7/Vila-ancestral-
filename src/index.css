@@ -2,8 +2,34 @@
 
 @theme {
   --font-hand: 'Patrick Hand', cursive, sans-serif;
-  --font-display: 'Cinzel', serif;
+  --font-display: 'Cinzel', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+:root {
+  --va-ink: #33261d;
+  --va-ink-soft: #5c4630;
+  --va-parchment: #f5ead9;
+  --va-parchment-light: #fffdf9;
+  --va-parchment-deep: #efe4ce;
+  --va-ember: #b0714f;
+  --va-ember-deep: #8f4f32;
+  --va-gold: #c9a227;
+  --va-gold-light: #e5b84b;
+  --va-sage: #6b7d57;
+  --va-night: #17110d;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  background: var(--va-night);
+  overscroll-behavior: none;
 }
 
 .font-hand {
@@ -11,7 +37,218 @@
 }
 
 .font-display {
-  font-family: 'Cinzel', serif;
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+/* ------------------------------------------------------------------ */
+/* Identidade Vila Ancestral: pergaminho, madeira, pedra e brasa.     */
+/* Uma língua só para painéis, modais, botões e HUD.                   */
+/*                                                                     */
+/* Estas classes vivem em @layer components de propósito: CSS sem      */
+/* layer vence as utilities do Tailwind (que ficam em @layer           */
+/* utilities), então um .va-btn sem layer ignorava o `hidden` dos      */
+/* botões Construir/Pesquisas/História e eles apareciam no celular,    */
+/* espremendo a barra superior até coroa e recursos se sobreporem.     */
+/* Em components, utility sempre manda: hidden esconde, px-3 e         */
+/* text-xs ajustam o botão, rounded-full arredonda o Girar.            */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+
+.va-panel {
+  background:
+    linear-gradient(180deg, rgba(255, 253, 249, 0.98), rgba(245, 234, 217, 0.98));
+  border: 2px solid var(--va-ink);
+  border-radius: 1rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -10px 22px rgba(140, 106, 63, 0.12),
+    0 14px 34px rgba(23, 17, 13, 0.28);
+}
+
+.va-panel-dark {
+  background: linear-gradient(180deg, #3a2a1e, #2b1d13);
+  border: 2px solid #120d09;
+  border-radius: 1rem;
+  box-shadow:
+    inset 0 1px 0 rgba(245, 234, 217, 0.18),
+    0 14px 34px rgba(0, 0, 0, 0.45);
+  color: var(--va-parchment);
+}
+
+.va-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border: 2px solid var(--va-ink);
+  border-radius: 0.85rem;
+  background: linear-gradient(180deg, #fffdf9, #efe4ce);
+  color: #2c241e;
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 800;
+  font-size: 0.8rem;
+  line-height: 1.15;
+  box-shadow: 0 3px 0 rgba(51, 38, 29, 0.9), 0 8px 16px rgba(23, 17, 13, 0.18);
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease, background 160ms ease,
+    filter 160ms ease, opacity 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.va-btn:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 rgba(51, 38, 29, 0.9), 0 10px 18px rgba(23, 17, 13, 0.2);
+}
+
+.va-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(51, 38, 29, 0.9), 0 4px 10px rgba(23, 17, 13, 0.18);
+}
+
+.va-btn:focus-visible {
+  outline: 3px solid rgba(201, 162, 39, 0.75);
+  outline-offset: 2px;
+}
+
+.va-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
+  box-shadow: 0 2px 0 rgba(51, 38, 29, 0.55);
+}
+
+.va-btn-primary {
+  background: linear-gradient(180deg, #e5b84b, #c98f2d);
+  color: #2b1a12;
+}
+
+.va-btn-ember {
+  background: linear-gradient(180deg, #c47a52, #9a5f40);
+  color: #fff8ec;
+}
+
+.va-btn-dark {
+  background: linear-gradient(180deg, #4a3828, #33261d);
+  color: #f5ead9;
+}
+
+.va-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 2px solid var(--va-ink);
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.96);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 12px rgba(23, 17, 13, 0.16);
+}
+
+.va-title-text {
+  background: linear-gradient(180deg, #fff3d6 0%, #e5b84b 48%, #b0714f 82%, #7c4a2d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(229, 150, 60, 0.28));
+}
+
+}
+
+/* Entradas suaves de modais/painéis. As classes animate-in/fade-in etc.
+   já eram usadas no código, mas não existiam de fato (sem plugin) —
+   agora elas animam de verdade, sem biblioteca nova. */
+@keyframes va-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes va-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes va-slide-right {
+  from { opacity: 0.4; transform: translateX(48px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes va-slide-down {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes va-slide-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes va-zoom {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes va-float-up {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.92); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -42px) scale(1); }
+}
+@keyframes va-resource-pulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@keyframes va-ember-rise {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(1); }
+  15% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate3d(var(--ember-drift, 12px), -150px, 0) scale(0.35); }
+}
+@keyframes va-flame {
+  0%, 100% { transform: scaleY(1) rotate(-1.5deg); }
+  35% { transform: scaleY(1.08) rotate(1.5deg); }
+  65% { transform: scaleY(0.94) rotate(-0.5deg); }
+}
+@keyframes va-eyes {
+  0%, 88%, 100% { opacity: 0.9; transform: scaleY(1); }
+  92% { opacity: 0.15; transform: scaleY(0.15); }
+  96% { opacity: 0.9; transform: scaleY(1); }
+}
+@keyframes va-glow-breathe {
+  0%, 100% { opacity: 0.75; transform: translateX(-50%) scale(1); }
+  50% { opacity: 1; transform: translateX(-50%) scale(1.06); }
+}
+
+.animate-in {
+  animation-duration: 280ms;
+  animation-fill-mode: both;
+  animation-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+.fade-in { animation-name: va-fade; }
+.slide-in-from-right { animation-name: va-slide-right; }
+.slide-in-from-top-2,
+.slide-in-from-top-3 { animation-name: va-slide-down; }
+.slide-in-from-bottom-2 { animation-name: va-slide-up; }
+.zoom-in-95 { animation-name: va-zoom; }
+
+.va-modal-card { animation: va-rise 300ms cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.va-toast { animation: va-slide-down 260ms cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.va-float-number { animation: va-float-up 1.35s ease-out both; }
+.va-resource-pulse { animation: va-resource-pulse 420ms ease-out; }
+.va-ember { animation: va-ember-rise 3.4s ease-out infinite; }
+.va-flame { transform-origin: 50% 92%; animation: va-flame 1.6s ease-in-out infinite; }
+.va-eyes { animation: va-eyes 5.5s ease-in-out infinite; }
+.va-glow-breathe { animation: va-glow-breathe 3.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-in,
+  .va-modal-card,
+  .va-toast,
+  .va-float-number,
+  .va-resource-pulse,
+  .va-ember,
+  .va-flame,
+  .va-eyes,
+  .va-glow-breathe {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+  .va-btn { transition: none; }
 }
 
 /* Custom parchment scrollbars */
@@ -21,15 +258,15 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #EFE4CE;
+  background: #efe4ce;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #B69A72;
+  background: #b69a72;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #8C6A3F;
+  background: #8c6a3f;
 }

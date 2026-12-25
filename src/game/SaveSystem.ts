@@ -414,27 +414,73 @@ export function serializeGameState(state: GameState): string {
   });
 }
 
-export function parseGameStateSave(raw: string | null): GameState {
-  if (!raw) return cloneInitialState();
+function tryParseGameStateSave(raw: string | null): GameState | null {
+  if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return cloneInitialState();
+    if (!isRecord(parsed)) return null;
 
     if ('schemaVersion' in parsed || 'state' in parsed) {
-      if (parsed.schemaVersion !== SAVE_SCHEMA_VERSION) {
-        return cloneInitialState();
-      }
+      if (parsed.schemaVersion !== SAVE_SCHEMA_VERSION) return null;
       if (!isRecord(parsed.state) || !looksLikeGameState(parsed.state)) {
-        return cloneInitialState();
+        return null;
       }
       return migrateAndSanitizeGameState(parsed.state);
     }
 
     // Formato antigo: o próprio GameState, sem envelope.
-    if (!looksLikeGameState(parsed)) return cloneInitialState();
+    if (!looksLikeGameState(parsed)) return null;
     return migrateAndSanitizeGameState(parsed);
   } catch {
-    return cloneInitialState();
+    return null;
+  }
+}
+
+export function parseGameStateSave(raw: string | null): GameState {
+  return tryParseGameStateSave(raw) ?? cloneInitialState();
+}
+
+/**
+ * Resumo do save para a tela de título decidir se existe um
+ * "Continuar" — e o que mostrar nele — sem montar o jogo. Save
+ * ausente, corrompido ou de versão desconhecida retorna null: para o
+ * menu, é como se nunca houvesse vila salva.
+ */
+export interface SavedGameSummary {
+  playerName: string;
+  turn: number;
+  year: number;
+  seasonIndex: number;
+  dayOfSeason: number;
+  villagersCount: number;
+  villageLevel: number;
+  introSeen: boolean;
+  campfireLit: boolean;
+  isGameOver: boolean;
+}
+
+export function inspectSavedGame(
+  storage: SaveStorage | null = defaultStorage()
+): SavedGameSummary | null {
+  try {
+    const state = tryParseGameStateSave(
+      storage?.getItem(GAME_SAVE_STORAGE_KEY) ?? null
+    );
+    if (!state) return null;
+    return {
+      playerName: state.playerName ?? 'Líder da Vila',
+      turn: state.turn,
+      year: state.year,
+      seasonIndex: state.seasonIndex,
+      dayOfSeason: state.dayOfSeason,
+      villagersCount: state.villagers.length,
+      villageLevel: state.villageLevel,
+      introSeen: state.introSeen,
+      campfireLit: state.campfireLit ?? true,
+      isGameOver: state.isGameOver,
+    };
+  } catch {
+    return null;
   }
 }
 

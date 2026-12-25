@@ -212,17 +212,15 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
   ];
 
   return (
-    <div className="pointer-events-auto">
+    <div className="pointer-events-auto flex flex-col-reverse">
       {/* Floating Toggle Dock Button */}
       <div className="flex items-center justify-center">
         <button
           onClick={() => {
-            audio.playWood();
+            audio.playUiClick();
             onToggle();
           }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-[#33261D] font-display font-black text-xs transition-all shadow-lg cursor-pointer ${
-            isOpen ? 'bg-[#33261D] text-[#FFFBF5]' : 'bg-[#FFFDF9]/95 text-stone-900 hover:bg-[#F5EAD9]'
-          }`}
+          className={`va-btn min-h-12 max-w-full flex-wrap justify-center px-3 text-xs sm:px-4 ${isOpen ? 'va-btn-dark' : 'va-btn-primary'}`}
           title="Abrir painel menor de tarefas e missões (60% da tela)"
         >
           <span className="text-base">📋</span>
@@ -246,14 +244,14 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
 
       {/* Expanded Task & Mission Window: EXACTLY "uma janela rolavel com 60% da tela total" */}
       {isOpen && (
-        <div className="mt-2 bg-[#FDFBF7]/95 backdrop-blur-md border-3 border-[#33261D] rounded-2xl p-3 sm:p-4 shadow-2xl max-w-2xl w-[94vw] sm:w-[580px] mx-auto max-h-[60vh] overflow-y-auto animate-in fade-in slide-in-from-bottom-2">
+        <div className="va-panel mb-2 p-3 sm:p-4 w-full max-w-2xl mx-auto max-h-[min(62dvh,34rem)] overflow-y-auto animate-in fade-in slide-in-from-bottom-2">
           {/* Top Window Header: Tabs & Leveling */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b-2 border-stone-200 sticky top-0 bg-[#FDFBF7]/95 backdrop-blur-xs z-10 pt-1">
             {/* Tabs */}
             <div className="flex items-center gap-1 bg-[#EFE4CE] p-1 rounded-xl border border-stone-300">
               <button
                 onClick={() => setActiveTab('tasks')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-10 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   activeTab === 'tasks'
                     ? 'bg-[#33261D] text-white shadow-xs'
                     : 'text-stone-700 hover:text-stone-900'
@@ -355,7 +353,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-stone-200">
                 <button
                   onClick={onToggleAutoAssign}
-                  className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-bold transition-colors ${
+                  className={`flex min-h-10 items-center gap-1 px-2.5 py-1 rounded-lg border-2 text-[11px] font-bold transition-colors cursor-pointer ${
                     autoAssignIdle
                       ? 'bg-[#E7EADF] border-[#7A8B6F] text-[#3D2F1F]'
                       : 'bg-stone-100 border-stone-300 text-stone-600'
@@ -369,7 +367,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                 <button
                   onClick={onAutoAssignNow}
                   disabled={idleCount === 0}
-                  className="px-2 py-0.5 rounded-lg border border-[#33261D] bg-[#E5B84B] hover:bg-[#D9A036] text-[#2C241E] text-[11px] font-bold disabled:opacity-40 transition-colors cursor-pointer"
+                  className="min-h-10 px-2.5 py-1 rounded-lg border-2 border-[#33261D] bg-[#E5B84B] hover:bg-[#D9A036] active:translate-y-0.5 text-[#2C241E] text-[11px] font-bold shadow-[0_2px_0_rgba(51,38,29,0.9)] disabled:opacity-40 disabled:shadow-none transition-all cursor-pointer"
                 >
                   <Sparkles size={11} className="inline mr-1" />
                   Distribuir {idleCount} Ociosos
@@ -378,7 +376,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                 <button
                   onClick={onRecruitVillager}
                   disabled={!canRecruit}
-                  className="px-2 py-0.5 rounded-lg border border-[#33261D] bg-[#4A7C8E] hover:bg-[#3E6777] text-white text-[11px] font-bold disabled:opacity-40 transition-colors cursor-pointer"
+                  className="min-h-10 px-2.5 py-1 rounded-lg border-2 border-[#33261D] bg-[#4A7C8E] hover:bg-[#3E6777] active:translate-y-0.5 text-white text-[11px] font-bold shadow-[0_2px_0_rgba(51,38,29,0.9)] disabled:opacity-40 disabled:shadow-none transition-all cursor-pointer"
                   title="Acolher novo aldeão (+1 trabalhador)"
                 >
                   <UserPlus size={11} className="inline mr-1" />
@@ -423,7 +421,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                             )}
                           </div>
 
-                          <p className="text-[10px] text-stone-500 truncate max-w-[240px] sm:max-w-xs">
+                          <p className="text-[10px] leading-snug text-stone-500">
                             {isUnlocked ? task.description : task.unlockCondition}
                           </p>
 
@@ -442,14 +440,14 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                             {/* Remove button */}
                             <button
                               onClick={() => {
-                                audio.playWood();
+                                audio.playUiClick();
                                 onRemoveTaskVillager(task.job);
                               }}
                               disabled={count <= 0}
-                              className="w-6 h-6 rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] hover:bg-[#F6E3D8] text-stone-800 hover:text-[#8F3D28] font-black text-xs flex items-center justify-center disabled:opacity-25 transition-all cursor-pointer"
+                              className="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#33261D] bg-[#FFFBF5] text-stone-800 shadow-[0_2px_0_rgba(51,38,29,0.9)] transition-all hover:bg-[#F6E3D8] hover:text-[#8F3D28] active:translate-y-0.5 active:shadow-none disabled:opacity-25 disabled:shadow-none cursor-pointer"
                               title={`Remover 1 aldeão de ${task.title}`}
                             >
-                              <Minus size={12} />
+                              <Minus size={15} />
                             </button>
 
                             {/* Count */}
@@ -460,18 +458,18 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                             {/* Add button */}
                             <button
                               onClick={() => {
-                                audio.playWood();
+                                audio.playUiClick();
                                 onAddTaskVillager(task.job);
                               }}
                               disabled={!hasIdle}
-                              className="w-6 h-6 rounded-lg border-2 border-[#33261D] bg-[#E5B84B] hover:bg-[#D9A036] active:scale-95 text-[#2C241E] font-black text-xs flex items-center justify-center disabled:opacity-25 transition-all cursor-pointer"
+                              className="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#33261D] bg-[#E5B84B] text-[#2C241E] shadow-[0_2px_0_rgba(51,38,29,0.9)] transition-all hover:bg-[#D9A036] active:translate-y-0.5 active:shadow-none disabled:opacity-25 disabled:shadow-none cursor-pointer"
                               title={
                                 hasIdle
                                   ? `Designar 1 aldeão para ${task.title}`
                                   : 'Nenhum aldeão livre'
                               }
                             >
-                              <Plus size={12} />
+                              <Plus size={15} />
                             </button>
                           </div>
                         ) : (
@@ -545,7 +543,7 @@ export const TaskAssignmentBar: React.FC<TaskAssignmentBarProps> = ({
                   </div>
                   <button
                     onClick={() => {
-                      audio.playWood();
+                      audio.playUiClick();
                       onLightCampfire?.();
                     }}
                     disabled={resources.wood < CAMPFIRE_WOOD_COST}

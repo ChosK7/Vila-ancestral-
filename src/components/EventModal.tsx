@@ -18,9 +18,9 @@ export const EventModal: React.FC<EventModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="relative w-full max-w-lg bg-[#FAF3E7] border-4 border-[#33261D] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="va-panel va-modal-card relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden">
         {/* Banner Header */}
-        <div className="bg-[#EFE4CE] border-b-3 border-[#33261D] px-6 py-4 flex items-center justify-between">
+        <div className="flex shrink-0 items-center justify-between border-b-3 border-[#33261D] bg-[#EFE4CE] px-6 py-4">
           <div className="flex items-center gap-3">
             <span className="text-3xl">
               {event.imageTheme === 'rain' && '🌧️'}
@@ -41,13 +41,15 @@ export const EventModal: React.FC<EventModalProps> = ({
         </div>
 
         {/* Narrative Description */}
-        <div className="p-6 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6 pb-4">
           <p className="text-sm text-stone-700 leading-relaxed font-normal bg-[#FFFDF9] p-3.5 rounded-2xl border-2 border-[#33261D]/20">
             {event.description}
           </p>
+        </div>
 
-          {/* Options choices */}
-          <div className="space-y-2.5 pt-1">
+        {/* Options choices */}
+        <div className="shrink-0 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <div className="space-y-2.5">
             <h4 className="text-xs font-bold text-stone-600 uppercase tracking-wider">
               Escolha a conduta da sua aldeia:
             </h4>
@@ -56,10 +58,10 @@ export const EventModal: React.FC<EventModalProps> = ({
               <button
                 key={idx}
                 onClick={() => {
-                  audio.playWood();
+                  audio.playConfirm();
                   onResolveOption(idx);
                 }}
-                className="w-full text-left p-3.5 rounded-xl border-2 border-[#33261D]/40 bg-[#FFFDF9] hover:bg-[#FDF6E8] hover:border-[#33261D] hover:scale-[1.01] transition-all flex flex-col gap-1 cursor-pointer shadow-xs group"
+                className="group flex min-h-14 w-full cursor-pointer flex-col gap-1 rounded-xl border-2 border-[#33261D]/40 bg-[#FFFDF9] p-3.5 text-left shadow-[0_3px_0_rgba(51,38,29,0.55)] transition-all hover:-translate-y-0.5 hover:border-[#33261D] hover:bg-[#FDF6E8] active:translate-y-0.5 active:shadow-[0_1px_0_rgba(51,38,29,0.55)]"
               >
                 <div className="flex items-center justify-between font-bold text-xs text-stone-900 group-hover:text-amber-900">
                   <span className="font-hand text-base">{option.text}</span>

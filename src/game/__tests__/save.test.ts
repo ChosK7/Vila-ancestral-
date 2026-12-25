@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { FIRST_NIGHT_EVENT, INITIAL_STATE } from '../../data/initialData';
 import {
   clearSavedGame,
+  inspectSavedGame,
   FACILITY_POSITIONS_STORAGE_KEY,
   GAME_SAVE_STORAGE_KEY,
   loadFacilityPositions,
@@ -154,6 +155,48 @@ describe('save versionado do jogo', () => {
     clearSavedGame(storage);
     expect(data[GAME_SAVE_STORAGE_KEY]).toBeUndefined();
     expect(data[FACILITY_POSITIONS_STORAGE_KEY]).toBeUndefined();
+  });
+});
+
+describe('resumo do save para a tela de título', () => {
+  test('sem save, o menu não oferece Continuar', () => {
+    const { storage } = fakeStorage();
+    expect(inspectSavedGame(storage)).toBeNull();
+  });
+
+  test('save válido vira resumo com dia, estação e aldeões', () => {
+    const { storage } = fakeStorage();
+    saveGameState(
+      { ...INITIAL_STATE, turn: 23, year: 2, seasonIndex: 3, dayOfSeason: 4 },
+      storage
+    );
+    const summary = inspectSavedGame(storage);
+    expect(summary?.turn).toBe(23);
+    expect(summary?.year).toBe(2);
+    expect(summary?.seasonIndex).toBe(3);
+    expect(summary?.dayOfSeason).toBe(4);
+    expect(summary?.villagersCount).toBe(2);
+    expect(summary?.playerName).toBe(INITIAL_STATE.playerName);
+  });
+
+  test('save antigo cru também aparece no menu', () => {
+    const { storage } = fakeStorage({
+      [GAME_SAVE_STORAGE_KEY]: JSON.stringify({ ...INITIAL_STATE, turn: 9 }),
+    });
+    expect(inspectSavedGame(storage)?.turn).toBe(9);
+  });
+
+  test('save corrompido ou de versão futura não oferece Continuar', () => {
+    const corrupt = fakeStorage({ [GAME_SAVE_STORAGE_KEY]: '{quebrado' });
+    expect(inspectSavedGame(corrupt.storage)).toBeNull();
+
+    const future = fakeStorage({
+      [GAME_SAVE_STORAGE_KEY]: JSON.stringify({
+        schemaVersion: SAVE_SCHEMA_VERSION + 1,
+        state: { ...INITIAL_STATE, turn: 99 },
+      }),
+    });
+    expect(inspectSavedGame(future.storage)).toBeNull();
   });
 });
 

@@ -95,10 +95,14 @@ export const SceneOverlay: React.FC<SceneOverlayProps> = ({
       {/* Modo da câmera (Fase 4): alterna arrastar com um dedo entre
           girar e deslizar o mapa. Dois dedos sempre dão zoom e pan. */}
       <button
-        onClick={() =>
-          setCameraMode((m) => (m === 'rotate' ? 'pan' : 'rotate'))
-        }
-        className="absolute bottom-24 right-3 z-20 px-2.5 py-1.5 rounded-full bg-[#FFFBF5]/95 border-2 border-[#33261D] text-[11px] font-display font-black text-[#2B1A12] shadow-lg flex items-center gap-1 cursor-pointer"
+        onClick={(e) => {
+          e.stopPropagation();
+          audio.playUiClick();
+          setCameraMode((m) => (m === 'rotate' ? 'pan' : 'rotate'));
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        className="va-btn absolute bottom-[8.5rem] right-3 z-20 min-h-11 rounded-full px-3.5 text-[11px]"
         title={
           cameraMode === 'rotate'
             ? 'Arrastar com um dedo gira a câmera. Toque para deslizar o mapa.'
@@ -110,7 +114,7 @@ export const SceneOverlay: React.FC<SceneOverlayProps> = ({
 
       {/* Move Facility Floating Toolbar (entra com segurar numa instalação) */}
       {isMoveMode && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl bg-[#FDFBF7]/95 backdrop-blur-md border-3 border-[#33261D] rounded-2xl p-3 shadow-2xl animate-in fade-in slide-in-from-top-3 pointer-events-auto">
+        <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} className="va-panel absolute top-[11rem] left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl p-3 animate-in fade-in slide-in-from-top-3 pointer-events-auto md:top-16">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-stone-200 pb-2 mb-2">
             <div className="flex items-center gap-2">
               <span className="text-lg">🏗️</span>
@@ -186,7 +190,7 @@ export const SceneOverlay: React.FC<SceneOverlayProps> = ({
 
       {/* Floating Toast Notification */}
       {moveToast && (
-        <div className="absolute top-64 left-1/2 -translate-x-1/2 z-30 bg-[#F2E8C9]/95 backdrop-blur-xs text-[#2B1A12] border-2 border-[#33261D] px-4 py-2 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2 pointer-events-none">
+        <div className="va-panel-dark va-toast absolute top-[11.5rem] left-1/2 -translate-x-1/2 z-30 flex max-w-[92vw] items-center gap-2 px-4 py-2.5 text-center text-xs font-bold pointer-events-none md:top-40">
           <span>✨</span>
           <span>{moveToast}</span>
         </div>
@@ -194,7 +198,7 @@ export const SceneOverlay: React.FC<SceneOverlayProps> = ({
 
       {/* Selected Character 3D Inspector Card */}
       {selectedVillager && (
-        <div className="absolute top-16 left-3 sm:left-4 z-10 bg-[#FDFBF7] border-3 border-[#33261D] rounded-2xl p-3 shadow-xl max-w-xs animate-in fade-in slide-in-from-top-2 pointer-events-auto">
+        <div onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} className="va-panel absolute top-[11rem] left-3 sm:left-4 z-10 p-3 w-[min(86vw,20rem)] max-h-[calc(100dvh-16rem)] overflow-y-auto animate-in fade-in slide-in-from-top-2 pointer-events-auto">
           <div className="flex items-center justify-between gap-3 border-b-2 border-stone-200 pb-2 mb-2">
             <div className="flex items-center gap-2">
               <div
@@ -349,7 +353,7 @@ export const SceneOverlay: React.FC<SceneOverlayProps> = ({
 
       {/* Controls helper hint in corner — só até ser dispensada uma vez */}
       {hintsVisible && (
-        <div className="absolute bottom-3 right-3 z-10 bg-[#FDFBF7]/85 backdrop-blur-xs border-2 border-[#33261D] px-3 py-1.5 rounded-xl text-[11px] font-medium text-stone-700 shadow-sm flex items-center gap-2">
+        <div className="va-panel absolute bottom-[4.5rem] left-3 z-10 flex max-w-[calc(100vw-9rem)] flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-[11px] font-medium text-stone-700">
           <span>🖱️ Arraste para girar</span>
           <span>·</span>
           <span>📜 Zoom</span>
@@ -358,15 +362,19 @@ export const SceneOverlay: React.FC<SceneOverlayProps> = ({
           <span>·</span>
           <span>🎯 Clique nos aldeões</span>
           <button
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
+              audio.playUiClick();
               markHintsSeen(typeof localStorage !== 'undefined' ? localStorage : null);
               setHintsVisible(false);
             }}
-            className="ml-1 p-0.5 rounded-md text-stone-500 hover:text-stone-900 hover:bg-stone-200 cursor-pointer pointer-events-auto"
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-300 bg-[#FFFBF5] text-stone-600 transition-colors hover:bg-[#EFE4CE] hover:text-stone-900 cursor-pointer pointer-events-auto"
             title="Dispensar dicas"
             aria-label="Dispensar dicas"
           >
-            <X size={12} />
+            <X size={14} />
           </button>
         </div>
       )}
